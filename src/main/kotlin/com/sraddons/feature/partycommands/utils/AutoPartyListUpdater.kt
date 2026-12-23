@@ -1,69 +1,46 @@
 package com.sraddons.feature.partycommands.utils
 
 import com.sraddons.config.SRConfig
-import com.sraddons.util.Scheduler
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
-import net.minecraft.client.Minecraft
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 
 object AutoPartyListUpdater {
-    private val mc = Minecraft.getInstance()
-    private var wasInGame = false
-    private var hasDoneFirstUpdate = false
+    private var wasEnabled = false
     private var lastUpdateTime = 0L
 
     fun init() {
+        ClientPlayConnectionEvents.DISCONNECT.register { _, _ ->
+            wasEnabled = false
+            lastUpdateTime = 0L
+            PartyListHandler.reset()
+            PartyUtils.reset()
+        }
         ClientTickEvents.START_CLIENT_TICK.register { _ ->
-            checkGameState()
-        }
-    }
-
-    private fun checkGameState() {
-        val isInGame = mc.player != null && mc.connection != null
-
-        if (!wasInGame && isInGame && !hasDoneFirstUpdate) {
-            Scheduler.schedule(
-                SRConfig.settings.partyCommands.partyListInitialDelayMs
-                    .toLong(),
-            ) {
-                mc.execute {
-                    if (shouldUpdate()) scheduleUpdate()
-                }
+            val enabled = shouldUpdate()
+            if (enabled && !wasEnabled) {
+                scheduleForConnection(
+                    SRConfig.settings.partyCommands.partyListInitialDelayMs
+                        .toLong(),
+                ) { refresh() }
             }
-            hasDoneFirstUpdate = true
-        }
-
-        if (wasInGame && !isInGame) {
-            hasDoneFirstUpdate = false
-        }
-        wasInGame = isInGame
-    }
-
-    private fun shouldUpdate(): Boolean {
-        if (mc.hasSingleplayerServer()) return false
-        return mc.connection != null
-    }
-
-    private fun scheduleUpdate() {
-        val currentTime = System.currentTimeMillis()
-        if (currentTime - lastUpdateTime < SRConfig.settings.partyCommands.partyListUpdateCooldownMs) return
-        lastUpdateTime = currentTime
-
-        Scheduler.schedule(
-            SRConfig.settings.partyCommands.partyListUpdateDelayMs
-                .toLong(),
-        ) {
-            mc.execute {
-                if (mc.player != null && !mc.hasSingleplayerServer()) {
-                    PartyListHandler.startAutoWaiting()
-                    sendCommand("p list")
-                }
-            }
+            wasEnabled = enabled
         }
     }
+
+    private fun shouldUpdate(): Boolean =
+        SRConfig.settings.partyCommands.enabled && !mc.hasSingleplayerServer() && mc.player != null && mc.connection != null
 
     fun refresh() {
-        if (!mc.hasSingleplayerServer() && mc.player != null) {
-            scheduleUpdate()
+        if (!shouldUpdate()) return
+        val settings = SRConfig.settings.partyCommands
+        val now = System.currentTimeMillis()
+        if (now - lastUpdateTime < settings.partyListUpdateCooldownMs) return
+        lastUpdateTime = now
+        scheduleForConnection(settings.partyListUpdateDelayMs.toLong()) {
+            if (shouldUpdate()) {
+                PartyListHandler.startAutoWaiting()
+                sendCommand("p list")
+            }
         }
     }
 }

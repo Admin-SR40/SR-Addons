@@ -1,8 +1,8 @@
 package com.sraddons.mixin
 
 import com.sraddons.feature.partycommands.utils.PartyListHandler
+import net.minecraft.client.Minecraft
 import net.minecraft.client.multiplayer.ClientPacketListener
-import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ClientboundSystemChatPacket
 import org.spongepowered.asm.mixin.Mixin
 import org.spongepowered.asm.mixin.injection.At
@@ -16,8 +16,9 @@ class ChatMixin {
         packet: ClientboundSystemChatPacket,
         ci: CallbackInfo,
     ) {
-        val text = packet.content().string
-        if (PartyListHandler.handleMessage(text)) {
+        // HEAD also runs before vanilla hands the packet off to the client thread.
+        if (packet.overlay() || !Minecraft.getInstance().isSameThread) return
+        if (PartyListHandler.handleMessage(packet.content())) {
             ci.cancel()
         }
     }

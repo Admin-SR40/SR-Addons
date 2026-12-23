@@ -48,7 +48,7 @@ object Constants {
             .getInstance()
             .getModContainer(MOD_ID)
             .map { it.metadata.version.friendlyString }
-            .orElse("1.7.5")
+            .orElse("1.7.6")
     }
 
     val PREFIX: Component by lazy { GradientText.cyanToLightBlue("[SR-Addons] ") }

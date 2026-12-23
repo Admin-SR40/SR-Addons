@@ -4,6 +4,7 @@ import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.helper.TextReplacer
+import com.sraddons.feature.keyprofiles.ProfileCommands
 import com.sraddons.gui.SRConfigGui
 import com.sraddons.update.UpdateChecker
 import com.sraddons.util.CalcUtil
@@ -175,6 +176,9 @@ object SRACommand {
                         .append(Component.translatable("sraddons.command.help.config_desc")),
                 )
                 context.source.sendFeedback(
+                    Component.literal("§7/sra keybind §8- §f").append(Component.translatable("sraddons.profiles.desc")),
+                )
+                context.source.sendFeedback(
                     Component
                         .literal("§7/sra gui §8- §f")
                         .append(Component.translatable("sraddons.command.help.gui_desc")),
@@ -337,6 +341,7 @@ object SRACommand {
 
             root
                 .then(reloadNode)
+                .then(ProfileCommands.node())
                 .then(configNode)
                 .then(guiNode)
                 .then(versionNode)

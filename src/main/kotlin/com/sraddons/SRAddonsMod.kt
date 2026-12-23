@@ -5,11 +5,13 @@ import com.sraddons.config.SRConfig
 import com.sraddons.feature.carry.CarryCommand
 import com.sraddons.feature.carry.CarryHighlightRenderer
 import com.sraddons.feature.carry.CarryState
+import com.sraddons.feature.cooldown.CooldownTracker
 import com.sraddons.feature.helper.ChatKeywordAlert
 import com.sraddons.feature.helper.PingTpsAlertNotifier
 import com.sraddons.feature.helper.RagnarockNotifier
 import com.sraddons.feature.helper.TextReplacer
 import com.sraddons.feature.hud.HudElementHider
+import com.sraddons.feature.keyprofiles.KeyProfileClient
 import com.sraddons.feature.partycommands.commands.PartyCommandHandler
 import com.sraddons.feature.partycommands.utils.AutoPartyListUpdater
 import com.sraddons.feature.partycommands.utils.ChatListener
@@ -60,12 +62,14 @@ class SRAddonsMod : ClientModInitializer {
         safeInit("chat listener") { ChatListener.init() }
         safeInit("party list updater") { AutoPartyListUpdater.init() }
         safeInit("key bindings") { CommandKeyBinding.init() }
+        safeInit("keybind profiles") { KeyProfileClient.init() }
         safeInit("ragnarock notifier") { RagnarockNotifier.init() }
         safeInit("alert notifier") { PingTpsAlertNotifier.init() }
         safeInit("text replacer") { TextReplacer.init() }
         safeInit("chat alert") { ChatKeywordAlert.init() }
         safeInit("hud element hider") { HudElementHider.init() }
         safeInit("pinned tooltip") { PinnedTooltipManager.init() }
+        safeInit("cooldown tracker") { CooldownTracker.init() }
 
         if (SRConfig.settings.general.autoCheckUpdates) {
             startAutoUpdateCheck()

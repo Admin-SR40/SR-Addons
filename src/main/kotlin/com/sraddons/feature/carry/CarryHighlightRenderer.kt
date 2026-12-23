@@ -3,25 +3,25 @@ package com.sraddons.feature.carry
 import com.sraddons.config.SRConfig
 import com.sraddons.config.toARGB
 import com.sraddons.render.HighlightUtil
+import com.sraddons.render.MobLabels
 import com.sraddons.util.TitleUtil
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
+import net.minecraft.client.multiplayer.ClientLevel
 import net.minecraft.client.renderer.rendertype.RenderType
-import net.minecraft.network.chat.Component
-import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.player.Player
-import net.minecraft.world.phys.AABB
 import org.apache.logging.log4j.LogManager
 import java.util.LinkedHashSet
 import java.util.SequencedSet
 
 object CarryHighlightRenderer {
     private val LOGGER = LogManager.getLogger("SR-Addons-CarryHL")
-    private const val BOSS_TAG = "Spawned by:"
     private val seenBossUUIDs = HashSet<java.util.UUID>()
-    private var ticksSinceBossPrune = 0
+    private var lastBossPruneTick = 0
 
     private val clientFilled: RenderType by lazy { HighlightUtil.createFilledType("carry_client") }
     private val clientLines: RenderType by lazy { HighlightUtil.createLinesType("carry_client") }
@@ -32,9 +32,23 @@ object CarryHighlightRenderer {
     private val minibossFilled: RenderType by lazy { HighlightUtil.createFilledType("carry_miniboss") }
     private val minibossLines: RenderType by lazy { HighlightUtil.createLinesType("carry_miniboss") }
 
+    private data class Targets(
+        val clients: List<LivingEntity>,
+        val bosses: List<LivingEntity>,
+        val minibosses: List<LivingEntity>,
+    )
+
+    private var targets: Targets? = null
+
     fun init() {
+        ClientTickEvents.START_CLIENT_TICK.register { targets = null }
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
+            targets = null
+            seenBossUUIDs.clear()
+            lastBossPruneTick = 0
+        }
         LevelRenderEvents.END_MAIN.register { context ->
-            if (!SRConfig.settings.carry.enabled) return@register
+            if (!SRConfig.settings.carry.enabled || CarryState.clients.isEmpty()) return@register
 
             val cfg = SRConfig.settings.carry
             val clientEnabled = cfg.clientHighlight.enabled
@@ -46,71 +60,9 @@ object CarryHighlightRenderer {
             val world = mc.level ?: return@register
             val player = mc.player ?: return@register
 
-            val entities = world.entitiesForRendering()
-
-            val clientPlayers = mutableListOf<LivingEntity>()
-            val bossArmorStands = mutableListOf<ArmorStand>()
-            val minibossArmorStands = mutableListOf<ArmorStand>()
-
-            val hasClients = CarryState.clients.isNotEmpty()
-            val checkMiniboss = minibossEnabled && hasClients
-            val checkBoss = bossEnabled && hasClients
-            val checkClient = clientEnabled || (minibossEnabled && hasClients)
-
-            if (checkClient || checkBoss || checkMiniboss) {
-                val minibossNames = CarryState.minibossNames
-                for (entity in entities) {
-                    when (entity) {
-                        is Player if checkClient -> {
-                            // Case-insensitive lookup without allocating a lowercased copy every frame.
-                            val name = entity.name.string
-                            if (CarryState.clients.keys.any { it.equals(name, ignoreCase = true) }) {
-                                clientPlayers.add(entity)
-                            }
-                        }
-
-                        is ArmorStand -> {
-                            val name = entity.name.string
-                            if (checkBoss) {
-                                val idx = name.indexOf(BOSS_TAG)
-                                if (idx >= 0) {
-                                    val playerNameLower = name.substring(idx + BOSS_TAG.length).trim().lowercase()
-                                    if (CarryState.clients.containsKey(playerNameLower)) {
-                                        bossArmorStands.add(entity)
-                                    }
-                                }
-                            }
-                            if (checkMiniboss && minibossNames.any { name.contains(it, ignoreCase = true) }) {
-                                minibossArmorStands.add(entity)
-                            }
-                        }
-                    }
-                }
-            }
-
-            val bossMobs = if (bossArmorStands.isNotEmpty()) findBossMobs(bossArmorStands, entities) else emptyList()
-            val minibosses =
-                if (minibossArmorStands.isNotEmpty()) {
-                    resolveMinibosses(minibossArmorStands, entities, clientPlayers, cfg.minibossMaxDistance.coerceIn(4, 32))
-                } else {
-                    emptyList()
-                }
-
-            if (bossEnabled && cfg.bossSpawnNotification) {
-                for (stand in bossArmorStands) {
-                    if (seenBossUUIDs.add(stand.uuid)) {
-                        triggerBossSpawnNotification()
-                        break
-                    }
-                }
-                ticksSinceBossPrune++
-                if (ticksSinceBossPrune >= cfg.bossUuidPruneInterval) {
-                    ticksSinceBossPrune = 0
-                    val currentIds = bossArmorStands.mapTo(HashSet()) { it.uuid }
-                    seenBossUUIDs.retainAll(currentIds)
-                }
-            }
-
+            // Reuse target identities within one tick. Box positions still interpolate every frame.
+            val (clientPlayers, bossMobs, minibosses) =
+                targets ?: findTargets(world, player.tickCount, cfg).also { targets = it }
             if (clientPlayers.isEmpty() && bossMobs.isEmpty() && minibosses.isEmpty()) return@register
 
             val renderMode = cfg.renderMode.uppercase()
@@ -176,6 +128,60 @@ object CarryHighlightRenderer {
         }
     }
 
+    private fun findTargets(
+        world: ClientLevel,
+        tick: Int,
+        cfg: SRConfig.CarryConfigData,
+    ): Targets {
+        val clients = mutableListOf<LivingEntity>()
+        val bosses = linkedSetOf<LivingEntity>()
+        val minibossLabels = mutableListOf<ArmorStand>()
+        val checkMiniboss = cfg.minibossHighlight.enabled
+        val checkBoss = cfg.bossHighlight.enabled
+        val checkClient = cfg.clientHighlight.enabled || checkMiniboss
+
+        for (entity in world.entitiesForRendering()) {
+            when (entity) {
+                is Player if checkClient -> {
+                    if (CarryState.clients.containsKey(entity.gameProfile.name().lowercase())) clients.add(entity)
+                }
+
+                is ArmorStand if checkBoss || checkMiniboss -> {
+                    val name = entity.customName?.string ?: continue
+                    if (checkBoss) {
+                        val owner = MobLabels.slayerOwner(name)
+                        if (owner != null && CarryState.clients.containsKey(owner.lowercase())) {
+                            SlayerBossMatcher.find(entity)?.let { bosses.add(it) }
+                        }
+                    }
+                    if (checkMiniboss && CarryState.minibossNames.any { name.contains(it, ignoreCase = true) }) {
+                        minibossLabels.add(entity)
+                    }
+                }
+            }
+        }
+
+        if (checkBoss && cfg.bossSpawnNotification) {
+            var spawned = false
+            for (boss in bosses) {
+                if (seenBossUUIDs.add(boss.uuid)) spawned = true
+            }
+            if (spawned) triggerBossSpawnNotification()
+            if (tick < lastBossPruneTick || tick - lastBossPruneTick >= cfg.bossUuidPruneInterval) {
+                lastBossPruneTick = tick
+                seenBossUUIDs.removeIf { world.getEntity(it)?.isAlive != true }
+            }
+        }
+
+        val minibosses =
+            if (minibossLabels.isEmpty() || clients.isEmpty()) {
+                emptyList()
+            } else {
+                resolveMinibosses(minibossLabels, clients, cfg.minibossMaxDistance.coerceIn(4, 32))
+            }
+        return Targets(clients, bosses.toList(), minibosses)
+    }
+
     private fun renderGroup(
         collector: net.minecraft.client.renderer.SubmitNodeCollector,
         poseStack: com.mojang.blaze3d.vertex.PoseStack,
@@ -206,18 +212,6 @@ object CarryHighlightRenderer {
         }
     }
 
-    private fun findBossMobs(
-        bossArmorStands: List<ArmorStand>,
-        entities: Iterable<Entity>,
-    ): List<LivingEntity> {
-        val result: SequencedSet<LivingEntity> = LinkedHashSet()
-        for (armorStand in bossArmorStands) {
-            val target = HighlightUtil.findNearestMobBelow(armorStand, entities)
-            if (target != null) result.add(target)
-        }
-        return result.toList()
-    }
-
     private fun triggerBossSpawnNotification() {
         TitleUtil.showSubtitle(
             SRConfig.settings.carry.bossSpawnNotificationText
@@ -227,7 +221,6 @@ object CarryHighlightRenderer {
 
     private fun resolveMinibosses(
         minibossArmorStands: List<ArmorStand>,
-        entities: Iterable<Entity>,
         clientPlayers: List<LivingEntity>,
         maxDistance: Int,
     ): List<LivingEntity> {
@@ -236,7 +229,7 @@ object CarryHighlightRenderer {
         for (armorStand in minibossArmorStands) {
             val nearAnyClient = clientPlayers.any { armorStand.distanceToSqr(it) <= maxDistSq }
             if (!nearAnyClient) continue
-            val target = HighlightUtil.findNearestMobBelow(armorStand, entities)
+            val target = HighlightUtil.findNearestMobBelow(armorStand) { it !is Player }
             if (target != null) result.add(target)
         }
         return result.toList()

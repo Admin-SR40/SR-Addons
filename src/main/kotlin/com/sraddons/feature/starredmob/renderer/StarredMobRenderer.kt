@@ -3,26 +3,31 @@ package com.sraddons.feature.starredmob.renderer
 import com.sraddons.config.SRConfig
 import com.sraddons.config.toARGB
 import com.sraddons.render.HighlightUtil
+import com.sraddons.render.MobLabels
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
 import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents
 import net.minecraft.client.Minecraft
+import net.minecraft.client.player.RemotePlayer
 import net.minecraft.client.renderer.rendertype.RenderType
 import net.minecraft.world.entity.Entity
 import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.decoration.ArmorStand
-import net.minecraft.world.phys.AABB
 import org.apache.logging.log4j.LogManager
 import java.util.LinkedHashSet
 import java.util.SequencedSet
 
 object StarredMobRenderer {
     private val LOGGER = LogManager.getLogger("SR-Addons-StarredMob")
-    private const val STAR_SYMBOL = "✯"
-    private const val STAR_SYMBOL_CHAR = '✯'
 
     private val filledType: RenderType by lazy { HighlightUtil.createFilledType("starredmob") }
     private val linesType: RenderType by lazy { HighlightUtil.createLinesType("starredmob") }
 
+    private var targets: List<LivingEntity>? = null
+
     fun init() {
+        ClientTickEvents.START_CLIENT_TICK.register { targets = null }
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> targets = null }
         LevelRenderEvents.END_MAIN.register { context ->
             if (!SRConfig.settings.starredMob.enabled) return@register
 
@@ -32,7 +37,7 @@ object StarredMobRenderer {
 
             val starredMobs: List<LivingEntity>
             try {
-                starredMobs = findStarredMobs(world.entitiesForRendering())
+                starredMobs = targets ?: findStarredMobs(world.entitiesForRendering()).also { targets = it }
             } catch (e: Exception) {
                 LOGGER.error("Error finding starred mobs", e)
                 return@register
@@ -80,45 +85,57 @@ object StarredMobRenderer {
         }
     }
 
-    private fun isDamageNumber(name: String): Boolean {
-        // Allocation free: this runs for every armor stand of every frame.
-        var sawDigit = false
-        for (char in name) {
-            when {
-                char.isDigit() -> sawDigit = true
-                char == STAR_SYMBOL_CHAR || char == ',' || char == ' ' || char == '.' -> continue
-                else -> return false
-            }
-        }
-        return sawDigit
+    private fun isAssassin(
+        entity: LivingEntity,
+        name: String,
+    ): Boolean {
+        if (entity !is RemotePlayer) return false
+        // A valid player IGN cannot contain the space in "Shadow Assassin".
+        if (MobLabels.isShadowAssassinProfile(entity.gameProfile.name())) return true
+        return entity.uuid.version() != 4 && MobLabels.isShadowAssassinLabel(name)
     }
 
     private fun findStarredMobs(entities: Iterable<Entity>): List<LivingEntity> {
         val result: SequencedSet<LivingEntity> = LinkedHashSet()
         val starredArmorStands = mutableListOf<ArmorStand>()
+        val assassinStands = mutableListOf<ArmorStand>()
+        val assassins = mutableListOf<LivingEntity>()
 
         for (entity in entities) {
             when (entity) {
                 is ArmorStand -> {
-                    val name = entity.name.string
-                    if (name.contains(STAR_SYMBOL) && !isDamageNumber(name)) {
-                        starredArmorStands.add(entity)
+                    val name = entity.customName?.string ?: continue
+                    when {
+                        MobLabels.isShadowAssassinLabel(name) -> assassinStands.add(entity)
+                        MobLabels.isStarred(name) -> starredArmorStands.add(entity)
                     }
                 }
 
                 is LivingEntity -> {
                     val name = entity.customName?.string ?: entity.name.string
-                    if (name.contains(STAR_SYMBOL)) {
-                        result.add(entity)
+                    when {
+                        isAssassin(entity, name) -> assassins.add(entity)
+                        MobLabels.isStarred(name) -> result.add(entity)
                     }
                 }
             }
         }
 
         for (armorStand in starredArmorStands) {
-            val target = HighlightUtil.findNearestMobBelow(armorStand, entities)
+            val target = HighlightUtil.findNearestMobBelow(armorStand) { it !is RemotePlayer || it.uuid.version() != 4 }
             if (target != null) {
                 result.add(target)
+            }
+        }
+
+        result.addAll(assassins)
+        // A delayed or generic profile can still be identified by its name stand. Match only
+        // nearby NPC players, never a teammate or an unrelated monster under the same label.
+        if (assassinStands.isNotEmpty()) {
+            for (stand in assassinStands) {
+                if (assassins.any { it.distanceToSqr(stand) <= 9.0 }) continue
+                val npc = HighlightUtil.findNearestMobBelow(stand) { it is RemotePlayer && it.uuid.version() != 4 } ?: continue
+                if (npc.distanceToSqr(stand) <= 9.0) result.add(npc)
             }
         }
 

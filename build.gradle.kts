@@ -1,11 +1,11 @@
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.17.20"
-    kotlin("jvm") version "2.4.20"
-    id("org.jlleitschuh.gradle.ktlint") version "14.2.0"
+    id("net.fabricmc.fabric-loom") version "1.20.2"
+    kotlin("jvm") version "2.5.0"
+    id("org.jlleitschuh.gradle.ktlint") version "15.0.1"
 }
 
 group = "com.sraddons"
-version = "1.7.5"
+version = "1.7.6"
 
 repositories {
     mavenCentral()
@@ -17,15 +17,15 @@ repositories {
 
 dependencies {
     minecraft("com.mojang:minecraft:26.2")
-    implementation("net.fabricmc:fabric-loader:0.19.5")
-    implementation("net.fabricmc:fabric-language-kotlin:1.14.1+kotlin.2.4.20")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.160.0+26.2")
+    implementation("net.fabricmc:fabric-loader:0.20.1")
+    implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.161.2+26.2")
 
     // YACL - Yet Another Config Lib
-    implementation("dev.isxander:yet-another-config-lib:3.9.6+26.2-fabric")
+    implementation("dev.isxander:yet-another-config-lib:3.9.12+26.2-fabric")
 
     // ModMenu
-    compileOnly("com.terraformersmc:modmenu:20.0.2")
+    compileOnly("com.terraformersmc:modmenu:20.0.5")
 
     testImplementation(kotlin("test"))
 }
@@ -80,7 +80,7 @@ tasks {
 }
 
 ktlint {
-    version.set("1.8.0")
+    version.set("2.0.0")
 }
 
 java {

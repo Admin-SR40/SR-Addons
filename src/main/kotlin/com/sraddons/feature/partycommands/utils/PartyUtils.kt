@@ -1,36 +1,27 @@
 package com.sraddons.feature.partycommands.utils
 
-import net.minecraft.client.Minecraft
-
 object PartyUtils {
-    private val mc = Minecraft.getInstance()
-
     private val members = mutableListOf<String>()
     private val memberColors = mutableMapOf<String, String>()
     private val offlineMembers = mutableSetOf<String>()
 
     fun getMembers(): List<String> = synchronized(this) { members.toList() }
 
-    private val RANK_PREFIXES =
-        listOf(
-            "[MVP++]",
-            "[MVP+]",
-            "[MVP]",
-            "[VIP+]",
-            "[VIP]",
-            "[YOUTUBE]",
-            "[ADMIN]",
-            "[GM]",
-            "[MOD]",
-            "[HELPER]",
-        )
+    private fun cleanPlayerName(name: String): String =
+        PartyMessages.player
+            .matchEntire(name.noControlCodes.trim())
+            ?.groupValues
+            ?.get(1)
+            .orEmpty()
 
-    fun cleanPlayerName(name: String): String {
-        var clean = name.noControlCodes
-        for (prefix in RANK_PREFIXES) {
-            clean = clean.replace(prefix, "")
+    @Synchronized
+    internal fun replaceRoster(roster: PartyRoster) {
+        disband()
+        partyLeader = roster.leader
+        for (member in roster.members) {
+            addMember(member.name, member.display)
+            if (member.offline) markOffline(member.name)
         }
-        return clean.replace("●", "").trim()
     }
 
     var partyLeader: String? = null
@@ -45,7 +36,7 @@ object PartyUtils {
 
     fun isLeader(): Boolean =
         synchronized(this) {
-            partyLeader == mc.player?.name?.string
+            isInParty && partyLeader?.equals(mc.player?.name?.string, ignoreCase = true) == true
         }
 
     fun addMember(
@@ -53,10 +44,11 @@ object PartyUtils {
         coloredName: String? = null,
     ) {
         synchronized(this) {
-            if (!isInParty) isInParty = true
             val cleanName = cleanPlayerName(playerName)
             if (cleanName.isEmpty()) return
-            if (cleanName !in members) {
+            isInParty = true
+            markOnline(cleanName)
+            if (members.none { it.equals(cleanName, ignoreCase = true) }) {
                 members.add(cleanName)
             }
             if (coloredName != null) {
@@ -67,8 +59,9 @@ object PartyUtils {
 
     fun removeMember(playerName: String) {
         synchronized(this) {
-            val cleanName = playerName.noControlCodes
-            if (cleanName !in members) return
+            val cleanName = members.find { it.equals(playerName.noControlCodes, ignoreCase = true) } ?: return
+            markOnline(cleanName)
+            if (cleanName.equals(partyLeader, ignoreCase = true)) partyLeader = null
             members.remove(cleanName)
             memberColors.remove(cleanName)
             if (members.isEmpty()) {
@@ -104,21 +97,11 @@ object PartyUtils {
             offlineMembers.contains(playerName.noControlCodes.lowercase())
         }
 
-    fun removeMemberWithOffline(playerName: String) {
-        synchronized(this) {
-            val cleanName = playerName.noControlCodes
-            members.remove(cleanName)
-            memberColors.remove(cleanName)
-            offlineMembers.remove(cleanName)
-            if (members.isEmpty()) {
-                disband()
-            }
-        }
-    }
-
     fun findMember(partialName: String): String =
         synchronized(this) {
-            members.find { it.contains(partialName, ignoreCase = true) } ?: partialName
+            members.find { it.equals(partialName, ignoreCase = true) }
+                ?: members.singleOrNull { it.contains(partialName, ignoreCase = true) }
+                ?: partialName
         }
 
     fun getMemberWithColor(cleanName: String): String =

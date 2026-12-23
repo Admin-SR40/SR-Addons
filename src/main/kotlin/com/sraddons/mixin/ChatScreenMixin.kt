@@ -21,7 +21,7 @@ class ChatScreenMixin {
         addToHistory: Boolean,
         ci: CallbackInfo,
     ) {
-        val prefix = SRConfig.settings.partyCommands.prefix
+        val prefix = SRConfig.activePartyPrefix() ?: return
         if (message.startsWith(prefix)) {
             if (addToHistory && message.isNotEmpty()) {
                 Minecraft
@@ -31,7 +31,7 @@ class ChatScreenMixin {
             }
 
             try {
-                Commands.dispatch(message.substring(prefix.length))
+                Commands.dispatch(message, prefix.length)
                 ci.cancel()
             } catch (e: CommandSyntaxException) {
                 logger.warn("Invalid party command: {}", message, e)

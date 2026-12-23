@@ -23,9 +23,13 @@ object Commands {
 
     @JvmStatic
     @Throws(CommandSyntaxException::class)
-    fun dispatch(message: String) {
+    fun dispatch(
+        message: String,
+        prefixLength: Int,
+    ) {
         val source = mc.player?.connection?.suggestionsProvider ?: return
-        dispatcher.execute(message, source)
+        val active = dispatcher
+        active.execute(active.parsePartyCommand(message, prefixLength, source))
     }
 
     fun rebuildDispatcher() {

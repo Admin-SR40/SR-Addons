@@ -1,5 +1,6 @@
 package com.sraddons.feature.partycommands.utils
 
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents
 import net.minecraft.client.Minecraft
 
@@ -7,11 +8,11 @@ object ServerUtils {
     private val mc = Minecraft.getInstance()
     private val tickRate = TickRateTracker()
 
-    val currentPing: Int
+    val currentPing: Int?
         get() {
             val pingLog = mc.debugOverlay.pingLogger
             val size = pingLog.size()
-            return if (size > 0) pingLog.get(size - 1).toInt() else 0
+            return if (size > 0) pingLog.get(size - 1).toInt() else null
         }
 
     val currentFps: Int
@@ -42,7 +43,7 @@ object ServerUtils {
     }
 
     fun init() {
-        ClientPlayConnectionEvents.JOIN.register { _, _, _ -> tickRate.onWorldChange() }
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> tickRate.onWorldChange() }
         ClientPlayConnectionEvents.DISCONNECT.register { _, _ -> tickRate.onWorldChange() }
     }
 }

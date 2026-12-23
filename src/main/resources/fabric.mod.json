@@ -3,7 +3,7 @@
   "id": "sraddons",
   "version": "${version}",
   "name": "SR-Addons",
-  "description": "All-in-one client mod · 多合一综合客户端 Mod",
+  "description": "All-in-one client mod 多合一综合客户端 Mod",
   "authors": ["Admin_SR40"],
   "license": "MIT",
   "icon": "assets/sraddons/icon.png",
@@ -30,11 +30,11 @@
     }
   ],
   "depends": {
-    "fabricloader": ">=0.19.0",
-    "minecraft": ">=26.2",
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.2",
     "java": ">=25",
-    "fabric-api": "*",
-    "fabric-language-kotlin": ">=1.14.0",
-    "yet_another_config_lib_v3": ">=3.9.0"
+    "fabric-api": ">=0.161.2",
+    "fabric-language-kotlin": ">=1.14.4",
+    "yet_another_config_lib_v3": ">=3.9.12"
   }
 }

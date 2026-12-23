@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo
 
 @Mixin(ClientPacketListener::class)
 class SoundPacketMixin {
-    @Inject(method = ["handleSoundEvent"], at = [At("HEAD")])
+    @Inject(method = ["handleSoundEvent"], at = [At("RETURN")])
     private fun onSoundEvent(
         packet: ClientboundSoundPacket,
         ci: CallbackInfo,

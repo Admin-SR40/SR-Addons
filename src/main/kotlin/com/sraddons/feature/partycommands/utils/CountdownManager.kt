@@ -1,7 +1,6 @@
 package com.sraddons.feature.partycommands.utils
 
 import com.sraddons.config.SRConfig
-import com.sraddons.util.Scheduler
 import net.minecraft.client.Minecraft
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
@@ -9,7 +8,7 @@ import net.minecraft.sounds.SoundEvents
 
 object CountdownManager {
     private val mc = Minecraft.getInstance()
-    private const val CANCEL_HINT_DELAY_MS = 500L
+    private const val CANCEL_HINT_DELAY_NANOS = 500_000_000L
 
     private var currentCountdown: Countdown? = null
 
@@ -20,10 +19,26 @@ object CountdownManager {
     class Countdown(
         val totalSeconds: Int,
         val label: String,
-        remainingSeconds: Int,
+        private var cancelHintPending: Boolean,
+        private val startedNanos: Long = System.nanoTime(),
     ) {
-        var remainingSeconds = remainingSeconds
-            internal set
+        var remainingSeconds = totalSeconds
+            private set
+
+        // Measure from the command, independent of the player's current tick and frame rate.
+        fun advance(nowNanos: Long): Boolean {
+            val elapsedSeconds = (nowNanos - startedNanos) / 1_000_000_000L
+            val remaining = (totalSeconds - elapsedSeconds).coerceAtLeast(0L).toInt()
+            if (remaining >= remainingSeconds) return false
+            remainingSeconds = remaining
+            return true
+        }
+
+        fun takeCancelHint(nowNanos: Long): Boolean {
+            if (!cancelHintPending || nowNanos - startedNanos < CANCEL_HINT_DELAY_NANOS) return false
+            cancelHintPending = false
+            return remainingSeconds > 0
+        }
     }
 
     fun startCountdown(
@@ -31,7 +46,7 @@ object CountdownManager {
         label: String = CUSTOM_LABEL,
     ): Boolean {
         if (seconds <= 0) return false
-        currentCountdown = Countdown(seconds, label, seconds)
+        currentCountdown = Countdown(seconds, label, cancelHintPending = label != CUSTOM_LABEL && PartyUtils.isInParty)
         val timeStr = formatTime(seconds)
         val displayLabel = if (label == CUSTOM_LABEL) CUSTOM_LABEL else label
 
@@ -67,9 +82,6 @@ object CountdownManager {
                             Component.literal(timeStr),
                         ).string,
                 )
-                Scheduler.schedule(CANCEL_HINT_DELAY_MS) {
-                    sendPartyChat(Component.translatable("sraddons.pc.countdown.party.cancel_hint").string)
-                }
             } else {
                 modMessage(
                     formatResponse(
@@ -96,12 +108,20 @@ object CountdownManager {
         }
     }
 
+    fun onDisconnect() {
+        if (currentCountdown?.label != CUSTOM_LABEL) currentCountdown = null
+    }
+
     fun onTick() {
         val countdown = currentCountdown ?: return
-        val player = mc.player ?: return
-        if (player.tickCount % 20 != 0) return
+        if (mc.player == null) return
 
-        countdown.remainingSeconds--
+        val now = System.nanoTime()
+        val changed = countdown.advance(now)
+        if (countdown.takeCancelHint(now) && PartyUtils.isInParty) {
+            sendPartyChat(Component.translatable("sraddons.pc.countdown.party.cancel_hint").string)
+        }
+        if (!changed) return
 
         if (countdown.remainingSeconds <= 0) {
             playLevelUpSound()

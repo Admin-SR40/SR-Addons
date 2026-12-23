@@ -5,11 +5,11 @@
 <p align="center">
   <a href="https://minecraft.net"><img src="https://img.shields.io/badge/Minecraft-26.2-green" alt="Minecraft"></a>
   <a href="#"><img src="https://img.shields.io/badge/Java-25-red" alt="Java"></a>
-  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.4.20-purple" alt="Kotlin"></a>
-  <a href="https://gradle.org"><img src="https://img.shields.io/badge/Gradle-9.7.1-02303A" alt="Gradle"></a>
-  <a href="https://fabricmc.net"><img src="https://img.shields.io/badge/Loom-1.17.20-ECD2A0" alt="Fabric Loom"></a>
+  <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.5.0-purple" alt="Kotlin"></a>
+  <a href="https://gradle.org"><img src="https://img.shields.io/badge/Gradle-9.9.4-02303A" alt="Gradle"></a>
+  <a href="https://fabricmc.net"><img src="https://img.shields.io/badge/Loom-1.20.2-ECD2A0" alt="Fabric Loom"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License"></a>
-  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.7.5-orange" alt="Version"></a>
+  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.7.6-orange" alt="Version"></a>
 </p>
 
 ---
@@ -17,12 +17,12 @@
 ## Installation
 
 1. Install **Java 25** (LTS).
-2. Install [Fabric Loader](https://fabricmc.net/) >= 0.19.0 for Minecraft 26.2
-3. Install [Fabric API](https://modrinth.com/mod/fabric-api)
-4. Install [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) >= 1.14.0
-5. Install [YACL](https://modrinth.com/mod/yacl) >= 3.9.0
-6. (Optional) Install [ModMenu](https://modrinth.com/mod/modmenu) to open config directly from the Mods screen
-7. Download `SR-Addons-1.7.5.jar` and place it in `.minecraft/mods/`
+2. Install [Fabric Loader](https://fabricmc.net/) >= 0.20.1 for Minecraft 26.2
+3. Install [Fabric API](https://modrinth.com/mod/fabric-api) >= 0.161.2 for 26.2
+4. Install [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) >= 1.14.4
+5. Install [YACL](https://modrinth.com/mod/yacl) >= 3.9.12
+6. (Optional) Install [ModMenu](https://modrinth.com/mod/modmenu) 20.0.5 to open config directly from the Mods screen
+7. Download `SR-Addons-1.7.6.jar` and place it in `.minecraft/mods/`
 
 ---
 
@@ -31,12 +31,18 @@
 <details>
 <summary>Modules</summary>
 
+### Keybind profiles
+- Open **Options → Controls → Key Binds**. Use the arrows to switch immediately or select the profile name to preview changes. **Manage** lets you name, copy, rename and delete profiles.
+- For example, bind Toggle Perspective to R and rename the current profile to Dungeon. Use **Save as** to create Mining, then bind Toggle Perspective to F5 there. Switch back to Dungeon to use R again.
+- Changes in vanilla controls are saved when switching or leaving the screen. The first snapshot is kept in `config/sraddons-keybinds.json`. **Restore original** applies it to the current profile. Vanilla **Reset Keys** restores the current profile to Minecraft defaults. Both preserve shared keys.
+- **Shared keys** lets you search for actions and keep selected bindings across profiles. The three profile shortcuts are always shared and initially unbound. Profiles cover standard Minecraft key mappings, including keyboard and mouse buttons registered by mods. Mod-specific shortcut systems may manage their own settings.
+
 ### StarredMobHighlighter
-- Wireframe / fill highlight for mobs with `✯` star symbol in name
+- Highlight mobs marked with `✯` and Shadow Assassins even when their star is missing
 - Configurable color (RGBA), render mode, line width, max distance
 
 ### PartyCommands
-- Type commands in chat with `!` prefix — no `/pc` needed
+- Type commands directly in chat. Commands and Tab completion accept mixed case (`!F7`, `!PiNg`), preserving player names and message text.
 - 40+ individually toggleable commands
 - Ping, TPS, FPS, time, location, coords, holding, status info
 - Full party management (warp, allinvite, transfer, promote, demote, kick, kickoffline, kickall, disband, invite, leave)
@@ -54,8 +60,8 @@
 - Carry types with configurable unit & bulk pricing
 - Client tracking with completed / remaining counts
 - **Client Highlight** — green bounding box around client players
-- **Boss Highlight** — red bounding box around bosses spawned by clients (detects "Spawned by:" name tags)
-- **Miniboss Highlight** — orange bounding box for configurable Slayer miniboss names near clients (19 defaults, add/remove via commands)
+- **Boss Highlight** — track bosses spawned by registered clients, including Wolf T5 (Packmaster Soul). Recognizes both `Spawned by: Alex` and `Alex's SLAYER BOSS`. Skips summons and hides the box when the wolf is invisible or the target is ambiguous.
+- **Miniboss Highlight** — orange bounding box for configurable Slayer miniboss names near clients (21 defaults including Follower Soul and Primal Soul, add/remove via commands)
 - **Boss Spawn Notification** — subtitle alert when a client's boss spawns (toggleable, custom text)
 - Earnings history, refund calculator, undo support
 - Auto price calculation (no player name needed when only 1 client)
@@ -72,9 +78,19 @@
 - **Replace Texts** — replace text patterns in all rendered text, with Developer's Name highlight
 - **Calculator** — `/calc <expression>` or `/sra calc <expression>` with K/M/B suffix support and TAB completion
 
+### Cooldown tracker
+Enable **General → Cooldown Tracker** to show estimated seconds remaining and an optional fading overlay on your item icons. It tracks Ragnarock Axe, Ice Spray Wand, Gyrokinetic Wand (left click at the top left, right click at the bottom right), Weirder Tuba, SOS Flare, Bonzo’s Mask and Spirit Mask. A mask keeps counting down when moved between your helmet slot, hotbar and inventory. An equipped mask can also appear beside the hotbar while cooling down.
+
+**Show Buff Duration** is on by default under **Cooldown Tracker**. After a successful Ragnarock Axe or Weirder Tuba cast, the icon shows remaining buff time in green at the top left and cooldown in white at the bottom right. The Ragnarock buff timer shows tenths of a second below 3 seconds. Howl’s 30-second buff timer stays visible after the cooldown ends and restarts on each successful cast. SOS Flare only shows its cooldown.
+
+Phoenix's Rekindle starts a 60-second timer on a confirmed revive. The SkyBlock Menu Pets shortcut and the Stats & Equipment pet slot keep showing it after you switch pets. In the Pets list, only Phoenix entries show this timer. Local estimates use ability signals, item lore and recognized Mage bonuses. Changing worlds clears the timers.
+
+### Alert sounds
+Under **Alert Sounds**, enable customization for Ragnarock casts and cancellations, Ping, TPS and individual chat keywords. Choose a loaded sound and preview volume, pitch, repetitions and spacing. Save and reopen the screen after adding keywords. Matching keywords share a sound regardless of capitalization. Volume zero mutes an individual rule. Disabling customization restores the original chime and subtitle behavior. The regular per-alert sound switches continue to work.
+
 ### Alerts & Notifications
-- **Ragnarock Notifier** — subtitle alerts when casting Ragnarock or when cancelled
-- **Ping Alert** — subtitle warning when ping stays above threshold
+- **Ragnarock Notifier** — show Strength gained on a successful cast, with optional cast and cancellation subtitles. Supports the new wolf howls, the legacy sound and the action bar countdown.
+- **Ping Alert** — subtitle warning when ping stays above threshold, even with the F3 network chart closed
 - **TPS Alert** — subtitle warning when TPS drops below threshold
 - **Chat Keywords Alert** — subtitle notification when configurable keywords appear in chat, with per-keyword cooldown and prefix/suffix ignore flags
 
@@ -94,6 +110,11 @@ All modules support **i18n** (English / 简体中文).
 | `/sra` | Show help |
 | `/sra reload` | Reload configuration |
 | `/sra config` / `/sra gui` | Open config GUI |
+| `/sra keybind` | Manage keybind profiles |
+| `/sra keybind save <name>` | Copy current bindings into a new profile and activate it |
+| `/sra keybind switch <name>` | Switch to a saved profile (Tab to complete) |
+| `/sra keybind list` | Show profiles and the active selection |
+| `/sra keybind next` / `previous` | Cycle through profiles |
 | `/sra version` | Show version info |
 | `/sra update` | Check for updates |
 | `/sra calc <expr>` | Evaluate a math expression (alias: `/calc`) |
@@ -229,6 +250,8 @@ Add a countdown: `!f7 30` — enters in 30 seconds.
 | Unbound | Open config GUI |
 | Unbound | Toggle PartyCommands on/off |
 | Unbound | Pin Tooltip |
+| Unbound | Manage keybind profiles |
+| Unbound | Previous / next keybind profile (two separate shortcuts) |
 
 </details>
 
@@ -239,14 +262,15 @@ Add a countdown: `!f7 30` — enters in 30 seconds.
 <details>
 <summary>Configurations</summary>
 
-All settings managed through the YACL config GUI (`/sra gui` or via ModMenu) with 5 tabs:
+All settings managed through the YACL config GUI (`/sra gui` or via ModMenu) with 6 tabs:
 
 | Tab | Settings |
 |-----|----------|
-| **General** | Display (own nametag, separator, update check), Visual Tweaks (armor, hunger, entity fire, fullbright, better FOV), Text (replace texts, dev name highlight), Quick Tools (`/calc` command, pin tooltip) |
+| **General** | Keybind profiles, Cooldown Tracker, Display (own nametag, separator, update check), Visual Tweaks (armor, hunger, entity fire, fullbright, better FOV), Text (replace texts, dev name highlight), Quick Tools (`/calc` command, pin tooltip) |
 | **PartyCommands** | Prefix, 40+ individual command toggles, response routing, send interval, auto !mod reply, note, countdown sound |
 | **StarredMob** | Enabled, highlight color (RGBA), render mode, line width, max distance |
 | **Carry** | Master toggle, highlight profiles (client/boss/miniboss colors), boss notification, render settings |
+| **Alert Sounds** | Custom sounds, preview, volume, pitch, repeat count, interval and keyword subtitles |
 | **Alerts** | Ragnarock Notifier, Ping Alert, TPS Alert, Chat Keywords Alert |
 
 Config file: `.minecraft/config/sraddons.json`
@@ -267,7 +291,7 @@ The build also runs ktlint and the unit tests, and the Kotlin compiler is config
 `allWarningsAsErrors`, so a warning fails the build. Use `./gradlew ktlintFormat` to fix style issues.
 
 **Requirements:** JDK 25  
-**Output:** `build/libs/SR-Addons-1.7.5.jar`
+**Output:** `build/libs/SR-Addons-1.7.6.jar`
 
 ---
 

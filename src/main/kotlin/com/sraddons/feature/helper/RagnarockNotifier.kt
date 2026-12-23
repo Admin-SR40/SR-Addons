@@ -1,20 +1,20 @@
 package com.sraddons.feature.helper
 
 import com.sraddons.config.SRConfig
+import com.sraddons.feature.cooldown.CooldownTracker
 import com.sraddons.feature.partycommands.utils.modMessage
+import com.sraddons.feature.partycommands.utils.noControlCodes
 import com.sraddons.feature.partycommands.utils.sendPartyChat
 import com.sraddons.util.SoundPacketHandler
-import com.sraddons.util.TitleUtil
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLevelEvents
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
 import net.minecraft.client.Minecraft
-import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.core.component.DataComponents
 import net.minecraft.core.registries.Registries
 import net.minecraft.network.chat.Component
 import net.minecraft.network.protocol.game.ClientboundSoundPacket
 import net.minecraft.resources.Identifier
-import net.minecraft.sounds.SoundEvent
-import net.minecraft.sounds.SoundEvents
+import net.minecraft.util.Util
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
 import net.minecraft.world.item.component.ItemLore
@@ -39,15 +39,8 @@ object RagnarockNotifier {
         return wolfDeathSoundsCache
     }
 
-    private val cancelRegex = Regex("Ragnarock was cancelled due to (?:being hit|taking damage)!")
-
-    private const val RAGNAROCK_PITCH = 1.4920635f
     private const val RAGNAROCK_AXE_ID = "RAGNAROCK_AXE"
-    private const val CAST_COOLDOWN_NS = 1_000_000_000L
-
-    private var lastCastTime = 0L
-
-    private val strengthRegex = Regex("Strength: \\+(\\d+)")
+    private var cast = RagnarockCast()
 
     private val ItemStack.itemId: String
         get() {
@@ -55,71 +48,77 @@ object RagnarockNotifier {
             return customData.copyTag().getString("id").orElse("")
         }
 
-    private val ItemStack.strength: Int?
+    private val ItemStack.strength: Double?
         get() {
             val lore = getOrDefault(DataComponents.LORE, ItemLore.EMPTY)
-            return lore
-                .styledLines()
-                .firstOrNull { it.string.startsWith("Strength:") }
-                ?.let { line ->
-                    strengthRegex
-                        .find(line.string)
-                        ?.groupValues
-                        ?.get(1)
-                        ?.toIntOrNull()
-                }
+            return lore.styledLines().firstNotNullOfOrNull { RagnarockCast.readStrength(it.string) }
         }
 
     fun init() {
-        ClientReceiveMessageEvents.GAME.register { message, _ ->
-            handleChatMessage(message.string)
+        ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
+            cast = RagnarockCast()
+            wolfDeathSoundsCache.clear()
+        }
+        ClientReceiveMessageEvents.GAME.register { message, overlay ->
+            if (!config.enabled && !CooldownTracker.enabled) return@register
+            val text = message.string
+            if (overlay) {
+                onActionBar(text)
+            } else if ("Ragnarock" in text && RagnarockCast.isCancellation(text)) {
+                cast.cancel(Util.getMillis())
+                CooldownTracker.onRagnarock(RagnarockCast.Phase.CANCELLED)
+                if (config.enabled && config.cancelNotification) {
+                    AlertSounds.notify(config.cancelMessage, config.playSound, SRConfig.settings.alertSounds.ragCancel)
+                }
+            }
         }
         SoundPacketHandler.register { onSoundPacket(it) }
     }
 
     private fun onSoundPacket(packet: ClientboundSoundPacket) {
-        if (!config.enabled || !config.castNotification) return
-        if (packet.pitch != RAGNAROCK_PITCH) return
+        if ((!config.enabled && !CooldownTracker.enabled) || packet.pitch != RagnarockCast.PITCH) return
+        val sound = packet.sound.value().location
+        if (!RagnarockCast.isHowl(sound.toString()) && sound !in getWolfDeathSounds()) return
+        val item = Minecraft.getInstance().player?.mainHandItem ?: return
+        if (item.itemId != RAGNAROCK_AXE_ID) return
+        cast.finish(Util.getMillis(), item.strength, soundConfirmed = true)?.let(::notifySuccess)
+    }
 
-        val now = System.nanoTime()
-        if (now - lastCastTime < CAST_COOLDOWN_NS) return
+    // Only a confirmed transition from the axe's windup can substitute for a missing sound.
+    private fun onActionBar(text: String) {
+        if ("CASTING" !in text && "CANCELLED" !in text) return
+        val line = text.noControlCodes
+        val now = Util.getMillis()
+        when {
+            "CANCELLED" in line -> {
+                if (cast.isChanneling(now)) cast.cancel(now)
+            }
 
-        val player = Minecraft.getInstance().player ?: return
-        val mainHand = player.mainHandItem
-        if (mainHand.itemId != RAGNAROCK_AXE_ID) return
+            "CASTING IN " in line -> {
+                val item = Minecraft.getInstance().player?.mainHandItem ?: return
+                if (item.itemId == RAGNAROCK_AXE_ID) {
+                    if (!cast.isChanneling(now)) CooldownTracker.onRagnarock(RagnarockCast.Phase.WINDUP)
+                    cast.begin(now, item.strength)
+                }
+            }
 
-        val isWolfDeath = packet.sound.value().location in getWolfDeathSounds()
-        if (!isWolfDeath) return
-
-        lastCastTime = now
-
-        showNotification(config.castMessage)
-
-        val strength = mainHand.strength ?: return
-        val gained = (strength * 1.5).toInt()
-
-        if (config.showStrengthGained) {
-            modMessage(Component.literal("§6Gained strength: §c$gained"))
-            if (config.announceStrengthInParty) {
-                sendPartyChat("Gained strength from Ragnarock: $gained")
+            "CASTING" in line -> {
+                cast.finish(now)?.let(::notifySuccess)
             }
         }
     }
 
-    private fun handleChatMessage(text: String) {
-        if (!config.enabled || !config.cancelNotification) return
-        if (cancelRegex.containsMatchIn(text)) {
-            showNotification(config.cancelMessage)
+    private fun notifySuccess(result: RagnarockCast.Success) {
+        CooldownTracker.onRagnarock(RagnarockCast.Phase.SUCCESS)
+        if (!config.enabled) return
+        if (config.castNotification) {
+            AlertSounds.notify(config.castMessage, config.playSound, SRConfig.settings.alertSounds.ragCast)
         }
-    }
-
-    private fun showNotification(text: String) {
-        TitleUtil.showSubtitle(text)
-        if (config.playSound) {
-            val mc = Minecraft.getInstance()
-            mc.soundManager.play(
-                SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.0f),
-            )
+        val gained = result.gained ?: return
+        if (!config.showStrengthGained) return
+        modMessage(Component.literal("§6Gained strength: §c$gained"))
+        if (config.announceStrengthInParty) {
+            sendPartyChat("Gained strength from Ragnarock: $gained")
         }
     }
 }

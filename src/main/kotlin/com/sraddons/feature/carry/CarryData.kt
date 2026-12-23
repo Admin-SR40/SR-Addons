@@ -37,6 +37,7 @@ private data class CarryDataFile(
     val types: List<CarryType>,
     val clients: List<CarryClient>,
     val minibossNames: List<String>? = null,
+    val minibossDefaultsVersion: Int? = null,
 )
 
 object CarryState {
@@ -86,6 +87,7 @@ object CarryState {
                     types = types.values.toList(),
                     clients = clients.values.toList(),
                     minibossNames = minibossNames.toList(),
+                    minibossDefaultsVersion = SlayerMinibosses.VERSION,
                 )
         }
         java.util.concurrent.CompletableFuture.runAsync({
@@ -97,7 +99,7 @@ object CarryState {
         synchronized(this) {
             // Seed miniboss names from config defaults on first load
             if (minibossNames.isEmpty()) {
-                minibossNames.addAll(SRConfig.settings.carry.minibossNames)
+                minibossNames.addAll(SlayerMinibosses.forLoad(SRConfig.settings.carry.minibossNames))
             }
             if (!DATA_FILE.exists()) return
             try {
@@ -108,7 +110,7 @@ object CarryState {
                         file.clients.forEach { clients[it.playerName.lowercase()] = it }
                         if (file.minibossNames != null) {
                             minibossNames.clear()
-                            minibossNames.addAll(file.minibossNames)
+                            minibossNames.addAll(SlayerMinibosses.forLoad(file.minibossNames, file.minibossDefaultsVersion))
                         }
                     }
                 }

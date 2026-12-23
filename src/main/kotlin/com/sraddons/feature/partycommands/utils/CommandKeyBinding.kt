@@ -54,7 +54,7 @@ object CommandKeyBinding {
 
         ClientTickEvents.END_CLIENT_TICK.register { client ->
             while (commandKey.consumeClick()) {
-                val prefix = SRConfig.settings.partyCommands.prefix
+                val prefix = SRConfig.activePartyPrefix() ?: continue
                 client.gui.setScreen(ChatScreen(prefix, false))
             }
 

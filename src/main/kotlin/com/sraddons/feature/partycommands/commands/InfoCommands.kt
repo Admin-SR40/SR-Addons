@@ -46,7 +46,11 @@ object InfoCommands {
                             respond(
                                 formatResponse(
                                     Component.translatable("sraddons.pc.ping.response"),
-                                    Component.literal("${ping}ms").withColor(getPingColor(ping)),
+                                    if (ping == null) {
+                                        Component.translatable("sraddons.pc.ping.waiting").withColor(0xAAAAAA)
+                                    } else {
+                                        Component.literal("${ping}ms").withColor(getPingColor(ping))
+                                    },
                                 ),
                             )
                         } else {

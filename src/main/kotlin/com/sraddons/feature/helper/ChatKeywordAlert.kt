@@ -2,11 +2,7 @@ package com.sraddons.feature.helper
 
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.partycommands.utils.COLOR_CODE_REGEX
-import com.sraddons.util.TitleUtil
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
-import net.minecraft.client.Minecraft
-import net.minecraft.client.resources.sounds.SimpleSoundInstance
-import net.minecraft.sounds.SoundEvents
 import java.util.concurrent.ConcurrentHashMap
 
 object ChatKeywordAlert {
@@ -14,10 +10,11 @@ object ChatKeywordAlert {
 
     fun init() {
         ClientReceiveMessageEvents.GAME.register { message, _ ->
-            if (!SRConfig.settings.chatAlert.enabled) return@register
+            val settings = SRConfig.settings
+            if (!settings.chatAlert.enabled) return@register
             val text = message.string.replace(COLOR_CODE_REGEX, "").trim()
 
-            for (entry in SRConfig.settings.chatAlert.entries) {
+            for (entry in settings.chatAlert.entries) {
                 val parts = entry.split(" | ", limit = 5)
                 val keyword = parts.getOrElse(0) { "" }.trim()
                 val subtitle = parts.getOrElse(1) { "" }.trim()
@@ -49,10 +46,7 @@ object ChatKeywordAlert {
                     cooldowns[keyword] = now
                 }
 
-                TitleUtil.showSubtitle(subtitle)
-                Minecraft.getInstance().soundManager.play(
-                    SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_PLING.value(), 1.0f, 1.0f),
-                )
+                AlertSounds.notify(subtitle, settings.chatAlert.playSound, settings.alertSounds.keyword(keyword))
                 break
             }
         }

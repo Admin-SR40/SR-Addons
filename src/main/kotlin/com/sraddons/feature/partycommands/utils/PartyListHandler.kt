@@ -2,208 +2,102 @@ package com.sraddons.feature.partycommands.utils
 
 import com.sraddons.config.SRConfig
 import net.minecraft.network.chat.Component
+import net.minecraft.network.chat.Style
+import java.util.Optional
 
 object PartyListHandler {
-    var isWaitingForList = false
-    private var silentMode = false
-    private var waitTicks = 0
-    private val collectedLines = mutableListOf<String>()
-    private var lastMessageWasNotInParty = false
-    private var shouldInterceptNextSeparator = false
+    private enum class Request { MANUAL, SILENT }
 
-    private val notInPartyPattern = Regex("^You are not currently in a party\\.$")
-    private val partySizePattern = Regex("^Party Members \\((\\d+)\\)$")
-    private val leaderPattern = Regex("^Party Leader: (.+)$")
-    private val membersPattern = Regex("^Party Members: (.+)$")
-    private val memberWithBulletPattern = Regex("((?:\\[.+?])?\\s*[a-zA-Z0-9_]+)(?:\\s*(§[0-9a-f])?●)?")
-    private val separatorLinePattern = Regex("^[\\-▬─══=\\s]+\$")
+    private var request: Request? = null
+    private var parser = PartyListParser()
+    private var waitTicks = 0
+    private var hideTrailer = false
     private val rankPattern = Regex("^(\\[.+?])?\\s*(.+?)$")
 
-    private val interceptSeparatorPatterns =
-        listOf(
-            Regex("^Party Finder > .+ joined the dungeon group!"),
-            Regex("^\\[.+?] .+ joined the party\\.$"),
-        )
-
     fun startWaiting() {
-        synchronized(this) {
-            isWaitingForList = true
-            silentMode = false
-            waitTicks = 0
-            collectedLines.clear()
-            lastMessageWasNotInParty = false
-        }
+        reset()
+        request = Request.MANUAL
     }
 
     fun startAutoWaiting() {
-        synchronized(this) {
-            isWaitingForList = true
-            silentMode = true
-            waitTicks = 0
-            collectedLines.clear()
-            lastMessageWasNotInParty = false
-        }
+        reset()
+        request = Request.SILENT
+    }
+
+    fun reset() {
+        parser = PartyListParser()
+        request = null
+        waitTicks = 0
+        hideTrailer = false
     }
 
     fun onTick() {
-        synchronized(this) {
-            if (!isWaitingForList) return
-            waitTicks++
-            if (waitTicks > 40) {
-                val wasSilent = silentMode
-                isWaitingForList = false
-                lastMessageWasNotInParty = false
-                silentMode = false
-                if (!wasSilent) {
-                    modMessage(
-                        formatResponse(
-                            Component.translatable("sraddons.pc.party_list.title"),
-                            Component.translatable("sraddons.pc.party_list.timeout").withColor(0xFF5555),
-                        ),
-                    )
-                }
+        if (request == null && !parser.started && !hideTrailer) return
+        waitTicks++
+        if (waitTicks > 40) {
+            if (request == Request.MANUAL) {
+                modMessage(
+                    formatResponse(
+                        Component.translatable("sraddons.pc.party_list.title"),
+                        Component.translatable("sraddons.pc.party_list.timeout").withColor(0xFF5555),
+                    ),
+                )
             }
+            reset()
         }
     }
 
-    fun handleMessage(text: String): Boolean {
-        synchronized(this) {
-            val trimmed = text.trim()
-
-            for (pattern in interceptSeparatorPatterns) {
-                if (pattern.containsMatchIn(trimmed)) {
-                    shouldInterceptNextSeparator = true
-                    return false
-                }
-            }
-
-            if (shouldInterceptNextSeparator && isSeparatorLine(trimmed)) {
-                shouldInterceptNextSeparator = false
-                if (SRConfig.settings.general.removeSeparator) {
-                    return true
-                }
-            }
-
-            if (!isWaitingForList && isSeparatorLine(trimmed)) {
-                if (SRConfig.settings.general.removeSeparator) {
-                    return true
-                }
-                return false
-            }
-
-            if (!isWaitingForList) {
-                return false
-            }
-
-            if (isSeparatorLine(trimmed)) {
-                if (lastMessageWasNotInParty) {
-                    isWaitingForList = false
-                    lastMessageWasNotInParty = false
-                    return true
-                }
-                if (collectedLines.isEmpty()) {
-                    return true
-                } else {
-                    if (silentMode) {
-                        parseSilently()
-                        silentMode = false
-                    } else {
-                        parseAndDisplay()
-                    }
-                    isWaitingForList = false
-                    return true
-                }
-            }
-
-            if (notInPartyPattern.matches(trimmed)) {
-                lastMessageWasNotInParty = true
-                PartyUtils.disband()
-                if (!silentMode) {
-                    modMessage(
-                        formatResponse(
-                            Component.translatable("sraddons.pc.party_list.title"),
-                            Component.translatable("sraddons.pc.party_list.not_in_party").withColor(0xFF5555),
-                        ),
-                    )
-                } else {
-                    silentMode = false
-                }
-                return true
-            }
-
-            if (collectedLines.isNotEmpty() || trimmed.startsWith("Party Members")) {
-                collectedLines.add(trimmed)
-                return true
-            }
-
-            return false
+    fun handleMessage(message: Component): Boolean {
+        val text = message.string
+        if (text.isBlank()) return parser.started && request != null
+        if (PartyMessages.separator.matches(text.noControlCodes)) {
+            val hide = hideTrailer || request != null || SRConfig.settings.general.removeSeparator
+            hideTrailer = false
+            return hide
         }
-    }
 
-    private fun parseAndDisplay() {
-        var leader: String? = null
-        val members = mutableListOf<String>()
-        var memberCount = 0
-
-        for (line in collectedLines) {
-            partySizePattern.find(line)?.let {
-                memberCount = it.groupValues[1].toInt()
-                return@let
+        // Track a manually issued /p list too, without suppressing its vanilla output.
+        hideTrailer = false
+        if (!parser.started && "Party Members" !in text && "not " !in text) return false
+        val styled = if ('●' in text) withBulletColors(message) else text
+        val lines = PartyMessages.contentLines(styled)
+        val pending = request
+        if (lines.size == 1 && PartyMessages.notInParty.matches(lines.single().noControlCodes)) {
+            PartyUtils.disband()
+            if (pending == Request.MANUAL) {
+                modMessage(
+                    formatResponse(
+                        Component.translatable("sraddons.pc.party_list.title"),
+                        Component.translatable("sraddons.pc.party_list.not_in_party").withColor(0xFF5555),
+                    ),
+                )
             }
-            leaderPattern.find(line)?.let {
-                val leaderName = it.groupValues[1]
-                leader = formatMember(leaderName)
-                val cleanName = PartyUtils.cleanPlayerName(leaderName)
-                PartyUtils.partyLeader = cleanName
-                PartyUtils.addMember(cleanName, leaderName)
-                return@let
-            }
-            membersPattern.find(line)?.let { match ->
-                val membersText = match.groupValues[1]
-                membersText.split("\u25cf").forEach { member ->
-                    val memberFull = member.trim()
-                    if (memberFull.isNotEmpty()) {
-                        val formatted = formatMember(memberFull)
-                        members.add(formatted)
-                        val cleanName = PartyUtils.cleanPlayerName(memberFull)
-                        PartyUtils.addMember(cleanName, memberFull)
-                    }
-                }
+        } else {
+            if (!parser.accept(lines)) return false
+            val roster = parser.roster() ?: return pending != null
+            PartyUtils.replaceRoster(roster)
+            if (pending == Request.MANUAL) {
+                val leader = roster.members.first { it.name == roster.leader }
+                displayResult(formatMember(leader.display), roster.members.map { formatMember(it.display) })
             }
         }
-        displayResult(leader, members, memberCount)
+        reset()
+        hideTrailer = pending != null && !PartyMessages.separator.matches(text.noControlCodes.trim().substringAfterLast('\n'))
+        return pending != null
     }
 
-    private fun parseSilently() {
-        for (line in collectedLines) {
-            leaderPattern.find(line)?.let {
-                val leaderName = it.groupValues[1]
-                val cleanName = PartyUtils.cleanPlayerName(leaderName)
-                PartyUtils.partyLeader = cleanName
-                PartyUtils.addMember(cleanName, leaderName)
-                return@let
-            }
-            membersPattern.find(line)?.let { match ->
-                val membersText = match.groupValues[1]
-                memberWithBulletPattern.findAll(membersText).forEach { memberMatch ->
-                    val memberName = memberMatch.groupValues[1].trim()
-                    val bulletColor = memberMatch.groupValues[2]
-                    if (memberName.isEmpty()) return@forEach
-                    val cleanName = PartyUtils.cleanPlayerName(memberName)
-                    if (cleanName.isEmpty()) return@forEach
-                    PartyUtils.addMember(cleanName, memberName)
-                    if (bulletColor == "\u00a7c") {
-                        PartyUtils.markOffline(cleanName)
-                    } else {
-                        PartyUtils.markOnline(cleanName)
-                    }
-                }
-            }
+    // Component.string drops the color of the status dots. Carry it over only for red (offline) dots.
+    internal fun withBulletColors(message: Component): String =
+        buildString {
+            message.visit<Unit>({ style, text ->
+                val red = style.color?.value == 0xFF5555
+                append(if (red) text.replace("●", "§c●") else text)
+                Optional.empty()
+            }, Style.EMPTY)
         }
-    }
 
     private fun formatMember(text: String): String {
-        val cleaned = text.replace("\u25cf", "").trim()
+        val cleaned = text.removePrefix("♲ ")
         val match = rankPattern.find(cleaned) ?: return "\u00a77$cleaned"
         val rank = match.groupValues[1]
         val name = match.groupValues[2]
@@ -221,7 +115,6 @@ object PartyListHandler {
     private fun displayResult(
         leader: String?,
         members: List<String>,
-        count: Int,
     ) {
         val mc =
             net.minecraft.client.Minecraft
@@ -299,6 +192,4 @@ object PartyListHandler {
             }
         }
     }
-
-    private fun isSeparatorLine(text: String): Boolean = text.matches(separatorLinePattern)
 }

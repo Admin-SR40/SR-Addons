@@ -3,6 +3,7 @@
   "package": "com.sraddons.mixin",
   "compatibilityLevel": "JAVA_25",
   "client": [
+    "KeyBindsResetMixin",
     "HiddenEntityFireMixin",
     "ChatMixin",
     "ChatScreenMixin",
@@ -14,9 +15,11 @@
     "BetterFovCameraMixin",
     "BetterFovPlayerMixin",
     "FullbrightMixin",
-    "YACLListEntryFocusMixin",
     "TooltipCaptureMixin",
-    "PingPacketMixin"
+    "PingChartAlwaysActiveMixin",
+    "PingPacketMixin",
+    "CooldownClickMixin",
+    "CooldownItemMixin"
   ],
   "injectors": {
     "defaultRequire": 1

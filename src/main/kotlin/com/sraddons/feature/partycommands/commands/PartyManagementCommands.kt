@@ -14,9 +14,9 @@ import com.sraddons.feature.partycommands.utils.noControlCodes
 import com.sraddons.feature.partycommands.utils.respond
 import com.sraddons.feature.partycommands.utils.respondDisabled
 import com.sraddons.feature.partycommands.utils.respondUsage
+import com.sraddons.feature.partycommands.utils.scheduleForConnection
 import com.sraddons.feature.partycommands.utils.sendCommand
 import com.sraddons.feature.partycommands.utils.sendPartyChat
-import com.sraddons.util.Scheduler
 import net.minecraft.client.Minecraft
 import net.minecraft.commands.SharedSuggestionProvider
 import net.minecraft.network.chat.Component
@@ -39,6 +39,14 @@ object PartyManagementCommands {
                 .forEach { builder.suggest(it) }
             builder.buildFuture()
         }
+
+    private fun scheduleKicks(targets: List<String>) {
+        targets.forEachIndexed { index, target ->
+            scheduleForConnection(KICK_DELAY_MS * (index + 1)) {
+                if (PartyUtils.isLeader()) sendCommand("p kick $target")
+            }
+        }
+    }
 
     fun register() {
         Commands.add(
@@ -280,9 +288,7 @@ object PartyManagementCommands {
                                                 val target = PartyUtils.findMember(input)
                                                 val reason = StringArgumentType.getString(ctx, "reason").noControlCodes
                                                 sendPartyChat("Kicking $target : $reason")
-                                                Scheduler.schedule(KICK_DELAY_MS) {
-                                                    mc.execute { sendCommand("p kick $target") }
-                                                }
+                                                scheduleKicks(listOf(target))
                                                 respond(
                                                     formatResponse(
                                                         label("kick"),
@@ -384,9 +390,7 @@ object PartyManagementCommands {
                                             }
                                         if (toKick.isNotEmpty()) {
                                             sendPartyChat("Kicking all members...")
-                                            Scheduler.scheduleStaggered(toKick, KICK_DELAY_MS) { target ->
-                                                mc.execute { sendCommand("p kick $target") }
-                                            }
+                                            scheduleKicks(toKick)
                                             respond(
                                                 formatResponse(
                                                     label("kickall"),
@@ -421,9 +425,7 @@ object PartyManagementCommands {
                                 val toKick = PartyUtils.getMembers().filter { !it.equals(myName, ignoreCase = true) }
                                 if (toKick.isNotEmpty()) {
                                     sendPartyChat("Kicking all members...")
-                                    Scheduler.scheduleStaggered(toKick, KICK_DELAY_MS) { target ->
-                                        mc.execute { sendCommand("p kick $target") }
-                                    }
+                                    scheduleKicks(toKick)
                                     respond(
                                         formatResponse(
                                             label("kickall"),

@@ -1,5 +1,6 @@
 package com.sraddons.config
 
+import com.sraddons.feature.carry.SlayerMinibosses
 import com.sraddons.util.GsonProvider
 import com.sraddons.util.saveJsonAtomic
 import net.fabricmc.loader.api.FabricLoader
@@ -39,6 +40,13 @@ object SRConfig {
         var pinTooltipScale: Float = 1.0f,
     )
 
+    data class CooldownConfigData(
+        var enabled: Boolean = false,
+        var shading: Boolean = true,
+        var equippedMask: Boolean = true,
+        var showBuffDuration: Boolean = true,
+    )
+
     data class PartyCommandsConfigData(
         var enabled: Boolean = true,
         var prefix: String = "!",
@@ -55,6 +63,11 @@ object SRConfig {
         var partyListInitialDelayMs: Int = 500,
         var partyListUpdateDelayMs: Int = 1500,
     )
+
+    fun activePartyPrefix(): String? =
+        settings.partyCommands.run {
+            prefix.takeIf { enabled && it.isNotBlank() }
+        }
 
     fun isCommandEnabled(cmd: String): Boolean = cmd !in settings.partyCommands.disabledCommands
 
@@ -80,28 +93,7 @@ object SRConfig {
         var minibossHighlight: CarryHighlightConfig =
             CarryHighlightConfig(colorRed = 255, colorGreen = 165, colorBlue = 0, colorAlpha = 200),
         var minibossMaxDistance: Int = 16,
-        var minibossNames: List<String> =
-            listOf(
-                "Revenant Sycophant",
-                "Revenant Champion",
-                "Deformed Revenant",
-                "Atoned Champion",
-                "Atoned Revenant",
-                "Tarantula Vermin",
-                "Tarantula Beast",
-                "Mutant Tarantula",
-                "Primordial Jockey",
-                "Primordial Viscount",
-                "Pack Enforcer",
-                "Sven Follower",
-                "Sven Alpha",
-                "Voidling Devotee",
-                "Voidling Radical",
-                "Voidcrazed Maniac",
-                "Flare Demon",
-                "Kindleheart Demon",
-                "Burningsoul Demon",
-            ),
+        var minibossNames: List<String> = SlayerMinibosses.defaults,
         var bossSpawnNotification: Boolean = true,
         var bossSpawnNotificationText: String = "&cBOSS SPAWNED",
         var renderMode: String = "BOTH",
@@ -150,6 +142,7 @@ object SRConfig {
 
     data class ChatAlertConfigData(
         var enabled: Boolean = true,
+        var playSound: Boolean = true,
         var entries: MutableList<String> = mutableListOf(),
     )
 
@@ -158,10 +151,12 @@ object SRConfig {
         var partyCommands: PartyCommandsConfigData = PartyCommandsConfigData(),
         var starredMob: StarredMobConfigData = StarredMobConfigData(),
         var carry: CarryConfigData = CarryConfigData(),
+        var cooldown: CooldownConfigData = CooldownConfigData(),
         var ragnarock: RagnarockConfigData = RagnarockConfigData(),
         var pingAlert: PingAlertConfigData = PingAlertConfigData(),
         var tpsAlert: TpsAlertConfigData = TpsAlertConfigData(),
         var chatAlert: ChatAlertConfigData = ChatAlertConfigData(),
+        var alertSounds: AlertSoundsConfig = AlertSoundsConfig(),
     )
 
     fun load() {
@@ -257,6 +252,7 @@ object SRConfig {
 
     fun save() {
         synchronized(this) {
+            settings.alertSounds.retainKeywords(settings.chatAlert.entries)
             saveJsonAtomic(CONFIG_FILE, GSON, settings, LOGGER)
         }
     }

@@ -47,10 +47,29 @@ private fun queueSend(action: () -> Unit) {
         nextSendAt = sendAt + interval
         delayMs = sendAt - now
     }
+    scheduleForConnection(delayMs, action)
+}
+
+internal fun resetSendQueue() {
+    synchronized(sendQueueLock) {
+        nextSendAt = 0L
+    }
+}
+
+/** Recheck the original connection on the client thread after both delays and thread switches. */
+internal fun scheduleForConnection(
+    delayMs: Long,
+    action: () -> Unit,
+) {
+    val connection = mc.player?.connection ?: return
+    val task =
+        Runnable {
+            if (mc.player?.connection === connection) action()
+        }
     if (delayMs <= 0L) {
-        mc.execute(action)
+        mc.execute(task)
     } else {
-        Scheduler.schedule(delayMs) { mc.execute(action) }
+        Scheduler.schedule(delayMs) { mc.execute(task) }
     }
 }
 

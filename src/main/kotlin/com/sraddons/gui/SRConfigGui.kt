@@ -2,8 +2,10 @@ package com.sraddons.gui
 
 import com.sraddons.config.SRConfig
 import com.sraddons.config.toColor
+import com.sraddons.feature.keyprofiles.KeyProfileClient
 import com.sraddons.util.Scheduler
 import dev.isxander.yacl3.api.Binding
+import dev.isxander.yacl3.api.ButtonOption
 import dev.isxander.yacl3.api.ConfigCategory
 import dev.isxander.yacl3.api.ListOption
 import dev.isxander.yacl3.api.Option
@@ -114,9 +116,10 @@ object SRConfigGui {
             .category(createPartyCommandsCategory())
             .category(createStarredMobCategory())
             .category(createCarryCategory())
+            .category(AlertSoundOptions.category())
             .category(createAlertsCategory())
             .build()
-            .generateScreen(parent)
+            .let { SRConfigScreen(it, parent) }
 
     // ========== General Category ==========
 
@@ -125,10 +128,19 @@ object SRConfigGui {
             .createBuilder()
             .name(Component.translatable(guiKey("general")))
             .tooltip(Component.translatable(guiKey("general.desc")))
-            .group(createDisplayGroup())
+            .option(
+                ButtonOption
+                    .createBuilder()
+                    .name(Component.translatable("sraddons.profiles.title"))
+                    .text(Component.translatable("sraddons.profiles.manage"))
+                    .description(OptionDescription.of(Component.translatable("sraddons.profiles.desc")))
+                    .action { screen, _ -> KeyProfileClient.open(screen) }
+                    .build(),
+            ).group(createDisplayGroup())
             .group(createVisualTweaksGroup())
             .group(createTextGroup())
             .group(createQuickToolsGroup())
+            .group(createCooldownGroup())
             .build()
 
     private fun createDisplayGroup(): OptionGroup {
@@ -168,6 +180,20 @@ object SRConfigGui {
             .collapsed(true)
             .option(boolOpt("general.replace_texts_enabled", false, { g.replaceTextsEnabled }, { g.replaceTextsEnabled = it }))
             .option(boolOpt("general.highlight_dev_name", true, { g.highlightDevName }, { g.highlightDevName = it }))
+            .build()
+    }
+
+    private fun createCooldownGroup(): OptionGroup {
+        val c = SRConfig.settings.cooldown
+        return OptionGroup
+            .createBuilder()
+            .name(Component.translatable(guiKey("general.cooldown")))
+            .description(OptionDescription.of(Component.translatable(guiKey("general.cooldown.desc"))))
+            .collapsed(true)
+            .option(boolOpt("general.cooldown.enabled", false, { c.enabled }, { c.enabled = it }))
+            .option(boolOpt("general.cooldown.shading", true, { c.shading }, { c.shading = it }))
+            .option(boolOpt("general.cooldown.buff_duration", true, { c.showBuffDuration }, { c.showBuffDuration = it }))
+            .option(boolOpt("general.cooldown.equipped", true, { c.equippedMask }, { c.equippedMask = it }))
             .build()
     }
 
@@ -635,6 +661,7 @@ object SRConfigGui {
             .description(OptionDescription.of(Component.translatable(guiKey("alerts.chat_alert.desc"))))
             .collapsed(true)
             .option(boolOpt("alerts.chat_alert.enabled", true, { ca.enabled }, { ca.enabled = it }))
+            .option(boolOpt("alerts.chat_alert.play_sound", true, { ca.playSound }, { ca.playSound = it }))
             .build()
     }
 

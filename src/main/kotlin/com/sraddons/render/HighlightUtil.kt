@@ -45,20 +45,21 @@ object HighlightUtil {
 
     fun findNearestMobBelow(
         armorStand: ArmorStand,
-        entities: Iterable<Entity>,
+        accepts: (LivingEntity) -> Boolean = { true },
     ): LivingEntity? {
         var closest: LivingEntity? = null
         var closestDist = Double.MAX_VALUE
         val asPos = armorStand.position()
 
-        for (entity in entities) {
-            if (entity !is LivingEntity || entity is ArmorStand || entity ===
-                net.minecraft.client.Minecraft
-                    .getInstance()
-                    .player
-            ) {
-                continue
-            }
+        // Use the level's spatial index instead of rescanning the world for every nameplate.
+        val player =
+            net.minecraft.client.Minecraft
+                .getInstance()
+                .player
+        val area = armorStand.boundingBox.inflate(3.0, 0.0, 3.0).expandTowards(0.0, -MAX_VERTICAL_OFFSET, 0.0)
+        val nearby = armorStand.level().getEntitiesOfClass(LivingEntity::class.java, area)
+        for (entity in nearby) {
+            if (entity is ArmorStand || entity === player || !entity.isAlive || !accepts(entity)) continue
             val pos = entity.position()
             val dx = pos.x - asPos.x
             val dz = pos.z - asPos.z
@@ -82,11 +83,12 @@ object HighlightUtil {
         partialTicks: Float,
         logger: Logger,
     ): List<AABB> {
-        val boxes = mutableListOf<AABB>()
+        val boxes = ArrayList<AABB>(entities.size)
+        val maxDistanceSq = maxDistance.toDouble() * maxDistance
         for (entity in entities) {
             if (!entity.isAlive) continue
             try {
-                if (entity.distanceTo(player) > maxDistance) continue
+                if (entity.distanceToSqr(player) > maxDistanceSq) continue
                 boxes.add(getEntityBoundingBox(entity, partialTicks))
             } catch (e: Exception) {
                 logger.warn("Error calculating bounding box for entity {}", entity.id, e)
