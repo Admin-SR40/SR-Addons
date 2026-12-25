@@ -194,6 +194,7 @@ object SRConfigGui {
             .option(boolOpt("general.cooldown.shading", true, { c.shading }, { c.shading = it }))
             .option(boolOpt("general.cooldown.buff_duration", true, { c.showBuffDuration }, { c.showBuffDuration = it }))
             .option(boolOpt("general.cooldown.equipped", true, { c.equippedMask }, { c.equippedMask = it }))
+            .option(boolOpt("general.cooldown.revives", false, { c.showReviveTimers }, { c.showReviveTimers = it }))
             .build()
     }
 

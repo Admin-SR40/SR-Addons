@@ -74,14 +74,30 @@ internal class CooldownTimers {
         return buff.seconds(now).toString()
     }
 
+    // The tick handler removes expired windows. Rendering and swap previews only read them.
     fun current(
         ability: Ability,
         now: Long,
-    ): Window? {
-        val timer = active[ability] ?: return null
-        if (timer.remaining(now) > 0) return timer
-        active.remove(ability)
-        return null
+    ): Window? = active[ability]?.takeIf { it.remaining(now) > 0 }
+
+    fun itemOnCooldown(
+        primary: Ability,
+        now: Long,
+    ): Boolean = current(primary, now) != null || (primary == Ability.GRAVITY_STORM && current(Ability.CELLS_ALIGNMENT, now) != null)
+
+    inline fun forEachRevive(
+        now: Long,
+        showAll: Boolean,
+        worn: Ability?,
+        draw: (Ability, Window) -> Unit,
+    ) {
+        if (!showAll) {
+            if (worn != null && worn.isMask) current(worn, now)?.let { draw(worn, it) }
+            return
+        }
+        for (skill in Ability.entries) {
+            if (skill.isMask || skill == Ability.PHOENIX) current(skill, now)?.let { draw(skill, it) }
+        }
     }
 
     fun expire(now: Long) {

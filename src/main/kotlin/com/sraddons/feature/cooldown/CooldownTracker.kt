@@ -23,6 +23,7 @@ import net.minecraft.world.inventory.ChestMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
+import java.util.EnumMap
 import java.util.IdentityHashMap
 
 internal object CooldownTracker {
@@ -31,6 +32,7 @@ internal object CooldownTracker {
     private val timers = CooldownTimers()
     private var soloMage = false
     private val abilities = IdentityHashMap<CustomData, Ability?>()
+    private val reviveIcons = EnumMap<Ability, ItemStack>(Ability::class.java)
     private var lastTitle: Component? = null
     private var petMenu = PetMenu.OTHER
 
@@ -51,18 +53,25 @@ internal object CooldownTracker {
         return skill
     }
 
+    fun isOnCooldown(stack: ItemStack): Boolean {
+        if (!enabled || timers.empty || stack.isEmpty) return false
+        return timers.itemOnCooldown(ability(stack) ?: return false, Util.getMillis())
+    }
+
     fun init() {
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ ->
             timers.reset()
             soloMage = false
             lastTitle = null
             abilities.clear()
+            reviveIcons.clear()
         }
         ClientTickEvents.END_CLIENT_TICK.register {
             if (!enabled) {
-                if (!timers.empty || abilities.isNotEmpty()) {
+                if (!timers.empty || abilities.isNotEmpty() || reviveIcons.isNotEmpty()) {
                     timers.reset()
                     abilities.clear()
+                    reviveIcons.clear()
                 }
             } else if (!timers.empty) {
                 timers.expire(Util.getMillis())
@@ -143,6 +152,7 @@ internal object CooldownTracker {
                 ?: player.containerMenu.carried.takeIf { ability(it) == required }
         // A confirmed revive can arrive between the helmet removal and its destination slot update.
         if (item == null && !skill.isMask) return
+        if (item != null && skill.isMask) reviveIcons[skill] = item.copyWithCount(1)
         val lines =
             item
                 ?.get(DataComponents.LORE)
@@ -173,29 +183,61 @@ internal object CooldownTracker {
         val offhand = if (player.mainArm == HumanoidArm.RIGHT) center - 117 else center + 101
         drawItem(graphics, player.offhandItem, offhand, y, now)
 
-        if (!config.equippedMask) return
-        val stack = player.getItemBySlot(EquipmentSlot.HEAD)
-        val skill = ability(stack) ?: return
-        if (!skill.isMask) return
-        val window = timers.current(skill, now) ?: return
-        // Reserve room for the offhand and the vanilla attack indicator on either side.
-        val x = center + 122
-        graphics.item(stack, x, y)
-        drawTimer(graphics, x, y, window, now)
+        if (!config.equippedMask && !config.showReviveTimers) return
+        val helmet = player.getItemBySlot(EquipmentSlot.HEAD)
+        val worn = ability(helmet)
+        // Leave room for either offhand and the attack indicator. Wrap on narrow screens.
+        val width = graphics.guiWidth()
+        val start = minOf(center + 122, width - 18)
+        var x = start
+        var row = if (start < center + 122) y - 24 else y
+        timers.forEachRevive(now, config.showReviveTimers, worn) { skill, window ->
+            if (x + 18 > width) {
+                x = start
+                row -= 18
+            }
+            val icon = if (skill == worn) helmet else reviveIcons[skill]
+            if (icon != null) {
+                graphics.item(icon, x, row)
+            } else {
+                graphics.fill(x, row, x + 16, row + 16, 0x90000000.toInt())
+            }
+            drawTimer(graphics, x, row, window, now)
+            // The server may report a revive before it has sent the mask or pet icon.
+            if (icon == null) drawReviveLabel(graphics, x, row, skill)
+            x += 18
+        }
+    }
+
+    private fun drawReviveLabel(
+        graphics: GuiGraphicsExtractor,
+        x: Int,
+        y: Int,
+        skill: Ability,
+    ) {
+        when (skill) {
+            Ability.BONZO -> drawTimeText(graphics, x, y, "Bon", 0xFFFF88EE.toInt(), topLeft = true)
+            Ability.SPIRIT -> drawTimeText(graphics, x, y, "Spi", 0xFF55FFFF.toInt(), topLeft = true)
+            Ability.PHOENIX -> drawTimeText(graphics, x, y, "Phx", 0xFFFFAA00.toInt(), topLeft = true)
+            else -> Unit
+        }
     }
 
     fun drawSlot(
         graphics: GuiGraphicsExtractor,
         slot: Slot,
     ) {
-        if (!enabled || timers.empty || !slot.hasItem()) return
+        if (!enabled || !slot.hasItem()) return
+        val needPhoenix = config.showReviveTimers && !reviveIcons.containsKey(Ability.PHOENIX)
+        if (timers.empty && !needPhoenix) return
         val mc = Minecraft.getInstance()
         val now = Util.getMillis()
         if (slot.container === mc.player?.inventory) {
-            drawItem(graphics, slot.item, slot.x, slot.y, now)
+            if (!timers.empty) drawItem(graphics, slot.item, slot.x, slot.y, now)
             return
         }
-        val window = timers.current(Ability.PHOENIX, now) ?: return
+        val window = timers.current(Ability.PHOENIX, now)
+        if (window == null && !needPhoenix) return
         val screen = mc.gui.screen() as? AbstractContainerScreen<*> ?: return
         val chest = screen.menu as? ChestMenu ?: return
         if (slot.container !== chest.container) return
@@ -206,9 +248,11 @@ internal object CooldownTracker {
         val index = slot.containerSlot
         if (!petMenu.isCandidate(index)) return
         val stack = slot.item
-        if (petMenu.showsRekindle(stack.hoverName.string, ability(stack) == Ability.PHOENIX)) {
-            drawTimer(graphics, slot.x, slot.y, window, now)
-        }
+        val phoenix = ability(stack) == Ability.PHOENIX
+        if (!petMenu.showsRekindle(stack.hoverName.string, phoenix)) return
+        // The two menu shortcuts can show the timer even when the selected pet is not a Phoenix.
+        if (needPhoenix && (phoenix || petMenu == PetMenu.PETS)) reviveIcons[Ability.PHOENIX] = stack.copyWithCount(1)
+        if (window != null) drawTimer(graphics, slot.x, slot.y, window, now)
     }
 
     private fun drawItem(
@@ -220,6 +264,9 @@ internal object CooldownTracker {
     ) {
         if (stack.isEmpty) return
         val skill = ability(stack) ?: return
+        if (config.showReviveTimers && (skill.isMask || skill == Ability.PHOENIX) && !reviveIcons.containsKey(skill)) {
+            reviveIcons[skill] = stack.copyWithCount(1)
+        }
         val gyro = skill == Ability.GRAVITY_STORM
         timers.current(skill, now)?.let { drawTimer(graphics, x, y, it, now, left = gyro) }
         if (gyro) {

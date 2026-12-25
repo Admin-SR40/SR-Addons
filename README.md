@@ -37,6 +37,14 @@
 - Changes in vanilla controls are saved when switching or leaving the screen. The first snapshot is kept in `config/sraddons-keybinds.json`. **Restore original** applies it to the current profile. Vanilla **Reset Keys** restores the current profile to Minecraft defaults. Both preserve shared keys.
 - **Shared keys** lets you search for actions and keep selected bindings across profiles. The three profile shortcuts are always shared and initially unbound. Profiles cover standard Minecraft key mappings, including keyboard and mouse buttons registered by mods. Mod-specific shortcut systems may manage their own settings.
 
+### Quick Swap
+- Open your inventory and click **Swap: OFF** in the bottom-right corner of the screen to enable Quick Swap. It starts disabled. Click **Edit** to manage profiles and group items. Click the profile name to cycle through saved profiles.
+- The default group contains Gyrokinetic Wand, Ragnarock and Ice Spray Wand. Keep Gyro on your hotbar, hover over Ragnarock or Ice Spray in your inventory and press **Space** once. Hover over the displaced Gyro and press **Space** again to swap back.
+- Hover over a hotbar item to see every eligible inventory item in its group. Move the pointer to the one you want before pressing **Space**. Hovering over the hotbar only previews the choices.
+- Keep one item per group on the hotbar. If there are several, the tooltip explains the conflict and Quick Swap leaves everything in place. With **Cooldown Tracker** enabled, orange outlines mark items still cooling down. They can still be swapped.
+- In **Edit**, enter a new name and click **Copy** to switch to an independent copy of all the current groups. **Create** starts a blank profile.
+- Swap profiles are independent of keybind profiles and saved in `config/sraddons/quick-swap.json`. Review [Hypixel’s mod rules](https://support.hypixel.net/hc/en-us/articles/6472550754962-Hypixel-Allowed-Modifications) before using this feature online.
+
 ### StarredMobHighlighter
 - Highlight mobs marked with `✯` and Shadow Assassins even when their star is missing
 - Configurable color (RGBA), render mode, line width, max distance
@@ -82,6 +90,8 @@
 Enable **General → Cooldown Tracker** to show estimated seconds remaining and an optional fading overlay on your item icons. It tracks Ragnarock Axe, Ice Spray Wand, Gyrokinetic Wand (left click at the top left, right click at the bottom right), Weirder Tuba, SOS Flare, Bonzo’s Mask and Spirit Mask. A mask keeps counting down when moved between your helmet slot, hotbar and inventory. An equipped mask can also appear beside the hotbar while cooling down.
 
 **Show Buff Duration** is on by default under **Cooldown Tracker**. After a successful Ragnarock Axe or Weirder Tuba cast, the icon shows remaining buff time in green at the top left and cooldown in white at the bottom right. The Ragnarock buff timer shows tenths of a second below 3 seconds. Howl’s 30-second buff timer stays visible after the cooldown ends and restarts on each successful cast. SOS Flare only shows its cooldown.
+
+Enable **Show revive cooldowns by the hotbar** to keep Bonzo, Spirit and Phoenix timers visible after removing a mask or switching pets. A timer disappears when it expires. If the client has not seen the icon yet, a short label takes its place. This setting is off by default. When it is off, the equipped mask option still works independently.
 
 Phoenix's Rekindle starts a 60-second timer on a confirmed revive. The SkyBlock Menu Pets shortcut and the Stats & Equipment pet slot keep showing it after you switch pets. In the Pets list, only Phoenix entries show this timer. Local estimates use ability signals, item lore and recognized Mage bonuses. Changing worlds clears the timers.
 

@@ -45,6 +45,7 @@ object SRConfig {
         var shading: Boolean = true,
         var equippedMask: Boolean = true,
         var showBuffDuration: Boolean = true,
+        var showReviveTimers: Boolean = false,
     )
 
     data class PartyCommandsConfigData(

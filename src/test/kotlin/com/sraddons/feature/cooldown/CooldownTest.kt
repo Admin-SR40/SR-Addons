@@ -23,6 +23,64 @@ class CooldownTest {
     }
 
     @Test
+    fun `all revive timers are opt in and independent of the worn mask setting`() {
+        val legacy = """{"enabled":true,"equippedMask":false}"""
+        val config = GsonProvider.PLAIN.fromJson(legacy, SRConfig.CooldownConfigData::class.java)
+        assertFalse(config.showReviveTimers)
+        config.showReviveTimers = true
+        val restored = GsonProvider.PLAIN.fromJson(GsonProvider.PLAIN.toJson(config), SRConfig.CooldownConfigData::class.java)
+        assertTrue(restored.showReviveTimers)
+        assertFalse(restored.equippedMask)
+    }
+
+    @Test
+    fun `revive HUD keeps each active revive exactly once after removing masks or switching pets`() {
+        val timers = CooldownTimers()
+        timers.start(Ability.PHOENIX, 0, 60_000)
+        timers.start(Ability.SPIRIT, 0, 30_000)
+        timers.start(Ability.BONZO, 0, 190_000)
+        timers.start(Ability.SOS, 0, 10_000)
+
+        fun displayed(
+            now: Long,
+            worn: Ability? = null,
+            all: Boolean = true,
+        ): List<Ability> =
+            buildList {
+                timers.forEachRevive(now, all, worn) { skill, _ -> add(skill) }
+            }
+
+        val allThree = listOf(Ability.BONZO, Ability.SPIRIT, Ability.PHOENIX)
+        assertEquals(allThree, displayed(100))
+        assertEquals(allThree, displayed(100, Ability.SPIRIT))
+        assertEquals(listOf(Ability.SPIRIT), displayed(100, Ability.SPIRIT, all = false))
+        assertTrue(displayed(100, all = false).isEmpty())
+        assertEquals(listOf(Ability.BONZO, Ability.PHOENIX), displayed(30_000))
+        assertEquals(listOf(Ability.BONZO), displayed(60_000))
+        assertTrue(displayed(190_000).isEmpty())
+        timers.reset()
+        assertTrue(displayed(100).isEmpty())
+    }
+
+    @Test
+    fun `swap preview checks both gyro skills but ignores buffs pending clicks and expired cooldowns`() {
+        val timers = CooldownTimers()
+        timers.expect(Ability.ICE_SPRAY, 0)
+        timers.start(Ability.CELLS_ALIGNMENT, 0, 10_000)
+        timers.start(Ability.TUBA, 0, 20_000)
+        assertFalse(timers.itemOnCooldown(Ability.ICE_SPRAY, 100))
+        assertTrue(timers.itemOnCooldown(Ability.GRAVITY_STORM, 9_999))
+        assertFalse(timers.itemOnCooldown(Ability.GRAVITY_STORM, 10_000))
+        timers.start(Ability.GRAVITY_STORM, 10_000, 30_000)
+        assertTrue(timers.itemOnCooldown(Ability.GRAVITY_STORM, 10_001))
+        assertTrue(timers.itemOnCooldown(Ability.TUBA, 19_999))
+        assertEquals("10", timers.buffText(Ability.TUBA, 20_000))
+        assertFalse(timers.itemOnCooldown(Ability.TUBA, 20_000))
+        timers.reset()
+        assertFalse(timers.itemOnCooldown(Ability.GRAVITY_STORM, 20_000))
+    }
+
+    @Test
     fun `Ragnarock power starts after channeling and expires independently of its cooldown`() {
         val timers = CooldownTimers()
         val axe = Ability.RAGNAROCK
