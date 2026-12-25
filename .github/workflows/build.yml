@@ -22,7 +22,6 @@ jobs:
         with:
           java-version: '25'
           distribution: 'temurin'
-          check-latest: true
 
       - name: Verify
         run: java -version
