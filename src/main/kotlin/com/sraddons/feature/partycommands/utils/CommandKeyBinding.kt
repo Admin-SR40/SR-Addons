@@ -9,7 +9,6 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import net.minecraft.resources.Identifier
-import org.lwjgl.glfw.GLFW
 
 object CommandKeyBinding {
     private lateinit var commandKey: KeyMapping
@@ -26,8 +25,7 @@ object CommandKeyBinding {
             KeyMappingHelper.registerKeyMapping(
                 KeyMapping(
                     "key.sraddons.open",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_GRAVE_ACCENT,
+                    InputConstants.KEY_GRAVE,
                     CATEGORY_SR_ADDONS,
                 ),
             )
@@ -36,8 +34,7 @@ object CommandKeyBinding {
             KeyMappingHelper.registerKeyMapping(
                 KeyMapping(
                     "key.sraddons.gui",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_UNKNOWN,
+                    InputConstants.UNKNOWN.value,
                     CATEGORY_SR_ADDONS,
                 ),
             )
@@ -46,8 +43,7 @@ object CommandKeyBinding {
             KeyMappingHelper.registerKeyMapping(
                 KeyMapping(
                     "key.sraddons.toggle",
-                    InputConstants.Type.KEYSYM,
-                    GLFW.GLFW_KEY_UNKNOWN,
+                    InputConstants.UNKNOWN.value,
                     CATEGORY_SR_ADDONS,
                 ),
             )

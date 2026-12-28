@@ -6,7 +6,7 @@ import net.minecraft.world.entity.LivingEntity
 import net.minecraft.world.entity.animal.wolf.Wolf
 import net.minecraft.world.entity.decoration.ArmorStand
 import net.minecraft.world.entity.monster.Blaze
-import net.minecraft.world.entity.monster.EnderMan
+import net.minecraft.world.entity.monster.Enderman
 import net.minecraft.world.entity.monster.spider.Spider
 import net.minecraft.world.entity.monster.zombie.Zombie
 import net.minecraft.world.entity.player.Player
@@ -22,7 +22,7 @@ internal object SlayerBossMatcher {
             "Atoned Horror" to Zombie::class.java,
             "Tarantula Broodfather" to Spider::class.java,
             "Conjoined Brood" to Spider::class.java,
-            "Voidgloom Seraph" to EnderMan::class.java,
+            "Voidgloom Seraph" to Enderman::class.java,
             "Inferno Demonlord" to Blaze::class.java,
             "Riftstalker Bloodfiend" to Player::class.java,
             "Bloodfiend" to Zombie::class.java,

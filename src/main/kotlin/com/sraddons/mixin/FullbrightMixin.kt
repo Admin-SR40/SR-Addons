@@ -1,7 +1,7 @@
 package com.sraddons.mixin
 
 import com.mojang.blaze3d.systems.RenderSystem
-import com.mojang.blaze3d.textures.GpuTexture
+import com.mojang.renderpearl.api.textures.GpuTexture
 import com.sraddons.config.SRConfig
 import net.minecraft.client.renderer.Lightmap
 import net.minecraft.client.renderer.state.LightmapRenderState

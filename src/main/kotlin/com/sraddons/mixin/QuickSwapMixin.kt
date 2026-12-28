@@ -1,5 +1,6 @@
 package com.sraddons.mixin
 
+import com.mojang.blaze3d.platform.InputConstants
 import com.sraddons.feature.quickswap.QuickSwapBar
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
@@ -10,7 +11,6 @@ import net.minecraft.network.chat.Component
 import net.minecraft.world.inventory.ContainerInput
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
-import org.lwjgl.glfw.GLFW
 import org.spongepowered.asm.mixin.Mixin
 import org.spongepowered.asm.mixin.Shadow
 import org.spongepowered.asm.mixin.Unique
@@ -78,7 +78,7 @@ abstract class QuickSwapMixin {
         event: KeyEvent,
         ci: CallbackInfoReturnable<Boolean>,
     ) {
-        if (event.key != GLFW.GLFW_KEY_SPACE || isQuickCrafting) return
+        if (event.key != InputConstants.KEY_SPACE || isQuickCrafting) return
         val bar = sraddonsSwapBar ?: return
         val slot = hoveredSlot ?: return
         // A recent mouse movement or a narrow recipe book can invalidate the last rendered hover.

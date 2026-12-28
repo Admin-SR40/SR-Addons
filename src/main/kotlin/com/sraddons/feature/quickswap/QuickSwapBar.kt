@@ -2,14 +2,12 @@ package com.sraddons.feature.quickswap
 
 import com.mojang.blaze3d.platform.InputConstants
 import com.sraddons.feature.cooldown.CooldownTracker
-import com.sraddons.mixin.RecipeBookSearchAccessor
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.fabricmc.fabric.api.client.screen.v1.Screens
 import net.fabricmc.loader.api.FabricLoader
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.GuiGraphicsExtractor
 import net.minecraft.client.gui.components.Button
-import net.minecraft.client.gui.components.EditBox
 import net.minecraft.client.gui.components.ImageButton
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.toasts.SystemToast
@@ -22,7 +20,7 @@ import net.minecraft.world.inventory.InventoryMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
 import net.minecraft.world.item.component.CustomData
-import org.lwjgl.glfw.GLFW
+import org.lwjgl.sdl.SDLMouse
 import java.util.IdentityHashMap
 
 internal fun swapText(
@@ -57,17 +55,17 @@ internal class QuickSwapBar(
         label: Component,
         action: Button.OnPress,
     ) : Button.Plain(0, 0, width, 14, label, action, DEFAULT_NARRATION) {
-        override fun keyPressed(event: KeyEvent): Boolean = event.key != GLFW.GLFW_KEY_SPACE && super.keyPressed(event)
+        override fun keyPressed(event: KeyEvent): Boolean = event.key != InputConstants.KEY_SPACE && super.keyPressed(event)
     }
 
     private val mc = Minecraft.getInstance()
     private val data = QuickSwap.data
-    private val space = InputConstants.Type.KEYSYM.getOrCreate(GLFW.GLFW_KEY_SPACE)
+    private val space = InputConstants.Type.KEYBOARD.getOrCreate(InputConstants.KEY_SPACE)
     private val ids = IdentityHashMap<CustomData, String?>()
     private val hotbar = MutableList<String?>(9) { null }
     private val conflictHint = swapText("conflict").withColor(0xFF5555)
     private var conflictSlot: Slot? = null
-    private var held = InputConstants.isKeyDown(mc.window, GLFW.GLFW_KEY_SPACE)
+    private var held = InputConstants.isKeyDown(InputConstants.KEY_SPACE)
     private var press: KeyEvent? = null
 
     // Reserve the longer label so toggling never shifts the adjacent hitboxes.
@@ -112,13 +110,13 @@ internal class QuickSwapBar(
         refresh()
         // Capture the first press even if it goes to an edit box or an empty slot.
         ScreenKeyboardEvents.beforeKeyPress(screen).register { _, event ->
-            if (event.key == GLFW.GLFW_KEY_SPACE) {
+            if (event.key == InputConstants.KEY_SPACE) {
                 press = if (held) null else event
                 held = true
             }
         }
         ScreenKeyboardEvents.beforeKeyRelease(screen).register { _, event ->
-            if (event.key == GLFW.GLFW_KEY_SPACE) {
+            if (event.key == InputConstants.KEY_SPACE) {
                 held = false
                 press = null
             }
@@ -189,7 +187,7 @@ internal class QuickSwapBar(
     ): Int? {
         if (press !== event) return null
         press = null
-        val modifiers = GLFW.GLFW_MOD_SHIFT or GLFW.GLFW_MOD_CONTROL or GLFW.GLFW_MOD_ALT or GLFW.GLFW_MOD_SUPER
+        val modifiers = InputConstants.MOD_SHIFT or InputConstants.MOD_CONTROL or InputConstants.MOD_ALT or InputConstants.MOD_SUPER
         if (event.modifiers and modifiers != 0) return null
         val id = prepare(slot) ?: return null
         // A focused recipe button would reopen the book and shift the slots on a preview-only press.
@@ -211,11 +209,9 @@ internal class QuickSwapBar(
         if (player.containerMenu !== menu || menu !== player.inventoryMenu || !menu.carried.isEmpty) return null
         val id = cachedId(slot.item) ?: return null
         if (mc.options.keyInventory.matches(space) || isTyping()) return null
-        // InventoryScreen consumes the recipe button release, which can leave isDragging set.
-        val window = mc.window.handle()
-        if ((GLFW.GLFW_MOUSE_BUTTON_LEFT..GLFW.GLFW_MOUSE_BUTTON_MIDDLE).any { GLFW.glfwGetMouseButton(window, it) == GLFW.GLFW_PRESS }) {
-            return null
-        }
+        // Screens can consume clicks before MouseHandler updates its pressed flags.
+        val buttons = SDLMouse.SDL_BUTTON_LMASK or SDLMouse.SDL_BUTTON_MMASK or SDLMouse.SDL_BUTTON_RMASK
+        if (SDLMouse.SDL_GetMouseState(null, null) and buttons != 0) return null
         for (index in hotbar.indices) hotbar[index] = cachedId(player.inventory.getItem(index))
         return id
     }
@@ -233,11 +229,7 @@ internal class QuickSwapBar(
     // The recipe book handles Space before the inventory, and its search box is a nested widget.
     private fun isTyping(): Boolean =
         screen.children().any {
-            when (it) {
-                is EditBox -> it.isFocused
-                is RecipeBookComponent<*> -> it.isVisible && (it as RecipeBookSearchAccessor).getSraddonsSearchBox()?.isFocused == true
-                else -> false
-            }
+            (it !is RecipeBookComponent<*> || it.isVisible) && it.capturesInput()
         }
 
     // CustomData is immutable. Avoid copying full item tags every frame, including tags without an id.

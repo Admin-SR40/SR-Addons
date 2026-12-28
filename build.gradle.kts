@@ -5,7 +5,7 @@ plugins {
 }
 
 group = "com.sraddons"
-version = "1.7.6"
+version = "1.8.0"
 
 repositories {
     mavenCentral()
@@ -16,16 +16,16 @@ repositories {
 }
 
 dependencies {
-    minecraft("com.mojang:minecraft:26.2")
+    minecraft("com.mojang:minecraft:26.3")
     implementation("net.fabricmc:fabric-loader:0.20.1")
     implementation("net.fabricmc:fabric-language-kotlin:1.14.4+kotlin.2.5.0")
-    implementation("net.fabricmc.fabric-api:fabric-api:0.161.2+26.2")
+    implementation("net.fabricmc.fabric-api:fabric-api:0.170.0+26.3")
 
     // YACL - Yet Another Config Lib
-    implementation("dev.isxander:yet-another-config-lib:3.9.12+26.2-fabric")
+    implementation("dev.isxander:yet-another-config-lib:3.9.12+26.3-fabric")
 
     // ModMenu
-    compileOnly("com.terraformersmc:modmenu:20.0.5")
+    compileOnly("com.terraformersmc:modmenu:21.0.3")
 
     testImplementation(kotlin("test"))
 }

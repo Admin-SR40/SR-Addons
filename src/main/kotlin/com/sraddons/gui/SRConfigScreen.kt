@@ -1,5 +1,6 @@
 package com.sraddons.gui
 
+import com.mojang.blaze3d.platform.InputConstants
 import dev.isxander.yacl3.api.YetAnotherConfigLib
 import dev.isxander.yacl3.gui.OptionListWidget
 import dev.isxander.yacl3.gui.YACLScreen
@@ -17,7 +18,7 @@ internal class SRConfigScreen(
         doubleClick: Boolean,
     ): Boolean {
         val handled = super.mouseClicked(event, doubleClick)
-        if (!handled || event.button() != 0) return handled
+        if (!handled || event.button() != InputConstants.MOUSE_BUTTON_LEFT) return handled
 
         // A second click on the same row clears its previous child after that child
         // handles the click. Restore the nested text target after vanilla focus routing.

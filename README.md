@@ -3,13 +3,13 @@
 <p align="center">Unified client-side Fabric mod for Hypixel SkyBlock — combines PartyCommands, StarredMobHighlighter, CarryModule, visual tweaks, and in-game alerts into a single addon.</p>
 
 <p align="center">
-  <a href="https://minecraft.net"><img src="https://img.shields.io/badge/Minecraft-26.2-green" alt="Minecraft"></a>
+  <a href="https://minecraft.net"><img src="https://img.shields.io/badge/Minecraft-26.3-green" alt="Minecraft"></a>
   <a href="#"><img src="https://img.shields.io/badge/Java-25-red" alt="Java"></a>
   <a href="https://kotlinlang.org"><img src="https://img.shields.io/badge/Kotlin-2.5.0-purple" alt="Kotlin"></a>
   <a href="https://gradle.org"><img src="https://img.shields.io/badge/Gradle-9.9.4-02303A" alt="Gradle"></a>
   <a href="https://fabricmc.net"><img src="https://img.shields.io/badge/Loom-1.20.2-ECD2A0" alt="Fabric Loom"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License"></a>
-  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.7.6-orange" alt="Version"></a>
+  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.0-orange" alt="Version"></a>
 </p>
 
 ---
@@ -17,12 +17,12 @@
 ## Installation
 
 1. Install **Java 25** (LTS).
-2. Install [Fabric Loader](https://fabricmc.net/) >= 0.20.1 for Minecraft 26.2
-3. Install [Fabric API](https://modrinth.com/mod/fabric-api) >= 0.161.2 for 26.2
+2. Install [Fabric Loader](https://fabricmc.net/) >= 0.20.1 for Minecraft 26.3
+3. Install [Fabric API](https://modrinth.com/mod/fabric-api) >= 0.170.0 for 26.3
 4. Install [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) >= 1.14.4
 5. Install [YACL](https://modrinth.com/mod/yacl) >= 3.9.12
 6. (Optional) Install [ModMenu](https://modrinth.com/mod/modmenu) 20.0.5 to open config directly from the Mods screen
-7. Download `SR-Addons-1.7.6.jar` and place it in `.minecraft/mods/`
+7. Download `SR-Addons-1.8.0.jar` and place it in `.minecraft/mods/`
 
 ---
 
@@ -301,7 +301,7 @@ The build also runs ktlint and the unit tests, and the Kotlin compiler is config
 `allWarningsAsErrors`, so a warning fails the build. Use `./gradlew ktlintFormat` to fix style issues.
 
 **Requirements:** JDK 25  
-**Output:** `build/libs/SR-Addons-1.7.6.jar`
+**Output:** `build/libs/SR-Addons-1.8.0.jar`
 
 ---
 

@@ -1,5 +1,6 @@
 package com.sraddons.feature.tooltip
 
+import com.mojang.blaze3d.platform.InputConstants
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.partycommands.utils.CommandKeyBinding
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents
@@ -11,7 +12,6 @@ import net.minecraft.client.KeyMapping
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.Component
-import org.lwjgl.glfw.GLFW
 
 object PinnedTooltipManager {
     val tooltips = mutableListOf<PinnedTooltip>()
@@ -22,7 +22,7 @@ object PinnedTooltipManager {
     private val pinKey =
         KeyMapping(
             "key.sraddons.pin_tooltip",
-            -1,
+            InputConstants.UNKNOWN.value,
             CommandKeyBinding.CATEGORY_SR_ADDONS,
         )
 
@@ -65,7 +65,7 @@ object PinnedTooltipManager {
 
             ScreenMouseEvents.beforeMouseClick(screen).register { _, event ->
                 if (!SRConfig.settings.general.pinTooltip || tooltips.isEmpty()) return@register
-                if (event.buttonInfo.button != 0) return@register
+                if (event.button() != InputConstants.MOUSE_BUTTON_LEFT) return@register
                 val hit = tooltips.findLast { it.contains(event.x, event.y) } ?: return@register
                 hit.isDragging = true
                 val mouse = Minecraft.getInstance().mouseHandler
@@ -78,11 +78,11 @@ object PinnedTooltipManager {
                 if (!SRConfig.settings.general.pinTooltip || tooltips.isEmpty()) return@register true
                 val hit = tooltips.findLast { it.contains(event.x, event.y) } ?: return@register true
 
-                if (event.buttonInfo.button == 2) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_MIDDLE) {
                     hit.toggleCollapsed()
                     return@register false
                 }
-                if (event.buttonInfo.button == 1) {
+                if (event.button() == InputConstants.MOUSE_BUTTON_RIGHT) {
                     tooltips.remove(hit)
                     return@register false
                 }
@@ -99,11 +99,11 @@ object PinnedTooltipManager {
                 val hit = tooltips.findLast { it.contains(mx, my) } ?: return@register true
 
                 val ctrl =
-                    GLFW.glfwGetKey(Minecraft.getInstance().window.handle(), GLFW.GLFW_KEY_LEFT_CONTROL) == GLFW.GLFW_PRESS ||
-                        GLFW.glfwGetKey(Minecraft.getInstance().window.handle(), GLFW.GLFW_KEY_RIGHT_CONTROL) == GLFW.GLFW_PRESS
+                    InputConstants.isKeyDown(InputConstants.KEY_LCONTROL) ||
+                        InputConstants.isKeyDown(InputConstants.KEY_RCONTROL)
                 val shift =
-                    GLFW.glfwGetKey(Minecraft.getInstance().window.handle(), GLFW.GLFW_KEY_LEFT_SHIFT) == GLFW.GLFW_PRESS ||
-                        GLFW.glfwGetKey(Minecraft.getInstance().window.handle(), GLFW.GLFW_KEY_RIGHT_SHIFT) == GLFW.GLFW_PRESS
+                    InputConstants.isKeyDown(InputConstants.KEY_LSHIFT) ||
+                        InputConstants.isKeyDown(InputConstants.KEY_RSHIFT)
 
                 when {
                     ctrl -> hit.adjustScale(scrollY.toFloat() * 0.1f)

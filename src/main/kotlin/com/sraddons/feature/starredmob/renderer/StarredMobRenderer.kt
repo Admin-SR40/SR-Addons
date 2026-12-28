@@ -28,7 +28,7 @@ object StarredMobRenderer {
     fun init() {
         ClientTickEvents.START_CLIENT_TICK.register { targets = null }
         ClientLevelEvents.AFTER_CLIENT_LEVEL_CHANGE.register { _, _ -> targets = null }
-        LevelRenderEvents.END_MAIN.register { context ->
+        LevelRenderEvents.COLLECT_SUBMITS.register { context ->
             if (!SRConfig.settings.starredMob.enabled) return@register
 
             val mc = Minecraft.getInstance()
@@ -56,10 +56,9 @@ object StarredMobRenderer {
             val maxDistance =
                 SRConfig.settings.starredMob.maxDistance
                     .coerceIn(10, 128)
-            val partialTicks = mc.getDeltaTracker().getGameTimeDeltaPartialTick(true)
-
-            val camera = mc.gameRenderer.mainCamera()
-            val cameraPos = camera.position()
+            val frame = context.levelState()
+            val partialTicks = frame.worldPartialTicks
+            val cameraPos = frame.cameraRenderState.pos
             val poseStack = context.poseStack()
 
             poseStack.pushPose()

@@ -19,7 +19,6 @@
     "PingChartAlwaysActiveMixin",
     "PingPacketMixin",
     "QuickSwapMixin",
-    "RecipeBookSearchAccessor",
     "CooldownClickMixin",
     "CooldownItemMixin"
   ],

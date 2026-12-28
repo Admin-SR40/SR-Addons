@@ -29,7 +29,7 @@ internal object KeyProfileClient {
 
     private fun shortcut(id: String) =
         KeyMappingHelper.registerKeyMapping(
-            KeyMapping(PREFIX + id, InputConstants.Type.KEYSYM, InputConstants.UNKNOWN.value, CommandKeyBinding.CATEGORY_SR_ADDONS),
+            KeyMapping(PREFIX + id, InputConstants.UNKNOWN.value, CommandKeyBinding.CATEGORY_SR_ADDONS),
         )
 
     fun init() {

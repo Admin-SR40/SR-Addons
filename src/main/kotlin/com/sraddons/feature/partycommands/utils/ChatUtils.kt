@@ -73,10 +73,15 @@ internal fun scheduleForConnection(
     }
 }
 
-fun sendPartyChat(message: String) {
+internal fun partyChatCommand(message: String): String? {
     val clean = message.toPlainChatMessage()
-    if (clean.isEmpty()) return
-    queueSend { mc.player?.connection?.sendCommand("pc $clean") }
+    // Missing translations render as dotted keys, including inside a formatted response.
+    if (clean.isEmpty() || "sraddons.pc." in clean || "sraddons.chat.autoreply." in clean) return null
+    return "pc $clean"
+}
+
+fun sendPartyChat(message: String) {
+    sendCommand(partyChatCommand(message) ?: return)
 }
 
 fun sendCommand(command: String) {

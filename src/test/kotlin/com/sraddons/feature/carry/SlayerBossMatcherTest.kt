@@ -2,7 +2,7 @@ package com.sraddons.feature.carry
 
 import com.sraddons.render.MobLabels
 import net.minecraft.world.entity.animal.wolf.Wolf
-import net.minecraft.world.entity.monster.EnderMan
+import net.minecraft.world.entity.monster.Enderman
 import net.minecraft.world.entity.monster.zombie.Zombie
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -31,7 +31,7 @@ class SlayerBossMatcherTest {
 
     @Test
     fun `other boss tags select their own mob family`() {
-        assertEquals(EnderMan::class.java, SlayerBossMatcher.bodyType("[Lv655] ☠ Voidgloom Seraph IV 94 Hits"))
+        assertEquals(Enderman::class.java, SlayerBossMatcher.bodyType("[Lv655] ☠ Voidgloom Seraph IV 94 Hits"))
         assertEquals(Zombie::class.java, SlayerBossMatcher.bodyType("[Lv377] ☠ Atoned Horror 4.1M/10M❤"))
     }
 

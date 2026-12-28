@@ -30,7 +30,7 @@ object HighlightUtil {
     fun createLinesType(id: String): RenderType =
         RenderType.create(
             "sraddons_${id}_lines",
-            RenderSetup.builder(RenderPipelines.LINES).createRenderSetup(),
+            RenderSetup.builder(RenderPipelines.LINES_TRANSLUCENT).createRenderSetup(),
         )
 
     fun getEntityBoundingBox(
@@ -97,10 +97,7 @@ object HighlightUtil {
         return boxes
     }
 
-    /**
-     * 26.2 及以上：FILL 模式通过 submitCustomGeometry 手动绘制面，
-     * OUTLINE 模式通过 submitShapeOutline 绘制线框。
-     */
+    /** Submit before the frame's feature passes consume the collector. */
     fun drawBoxes(
         collector: SubmitNodeCollector,
         poseStack: PoseStack,

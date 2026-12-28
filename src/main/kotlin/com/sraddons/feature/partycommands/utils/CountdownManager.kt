@@ -1,13 +1,11 @@
 package com.sraddons.feature.partycommands.utils
 
 import com.sraddons.config.SRConfig
-import net.minecraft.client.Minecraft
 import net.minecraft.client.resources.sounds.SimpleSoundInstance
 import net.minecraft.network.chat.Component
 import net.minecraft.sounds.SoundEvents
 
 object CountdownManager {
-    private val mc = Minecraft.getInstance()
     private const val CANCEL_HINT_DELAY_NANOS = 500_000_000L
 
     private var currentCountdown: Countdown? = null
@@ -24,6 +22,11 @@ object CountdownManager {
     ) {
         var remainingSeconds = totalSeconds
             private set
+
+        internal fun partyStartMessage(): String {
+            val key = if (label == CUSTOM_LABEL) "sraddons.pc.countdown.party.started" else "sraddons.pc.countdown.party.queued"
+            return Component.translatable(key, label, formatTime(totalSeconds)).string
+        }
 
         // Measure from the command, independent of the player's current tick and frame rate.
         fun advance(nowNanos: Long): Boolean {
@@ -46,53 +49,21 @@ object CountdownManager {
         label: String = CUSTOM_LABEL,
     ): Boolean {
         if (seconds <= 0) return false
-        currentCountdown = Countdown(seconds, label, cancelHintPending = label != CUSTOM_LABEL && PartyUtils.isInParty)
-        val timeStr = formatTime(seconds)
-        val displayLabel = if (label == CUSTOM_LABEL) CUSTOM_LABEL else label
-
-        if (label == CUSTOM_LABEL) {
-            if (PartyUtils.isInParty) {
-                sendPartyChat(
-                    Component
-                        .translatable(
-                            "sraddons.pc.countdown.started.party",
-                            Component.literal(timeStr),
-                            Component.literal(displayLabel),
-                        ).string,
-                )
-            } else {
-                modMessage(
-                    formatResponse(
-                        cdLabel(),
-                        Component
-                            .translatable(
-                                "sraddons.pc.countdown.started",
-                                Component.literal("$timeStr ($displayLabel)"),
-                            ).withColor(0x55FF55),
-                    ),
-                )
-            }
+        val inParty = PartyUtils.isInParty
+        val countdown = Countdown(seconds, label, cancelHintPending = label != CUSTOM_LABEL && inParty)
+        currentCountdown = countdown
+        if (inParty) {
+            sendPartyChat(countdown.partyStartMessage())
         } else {
-            if (PartyUtils.isInParty) {
-                sendPartyChat(
+            modMessage(
+                formatResponse(
+                    cdLabel(),
                     Component
-                        .translatable(
-                            "sraddons.pc.countdown.party.queued",
-                            Component.literal(displayLabel),
-                            Component.literal(timeStr),
-                        ).string,
-                )
-            } else {
-                modMessage(
-                    formatResponse(
-                        cdLabel(),
-                        Component
-                            .translatable(
-                                "sraddons.pc.countdown.started",
-                                Component.literal("$timeStr ($displayLabel)"),
-                            ).withColor(0x55FF55),
-                    ),
-                )
+                        .translatable("sraddons.pc.countdown.started", "${formatTime(seconds)} ($label)")
+                        .withColor(0x55FF55),
+                ),
+            )
+            if (label != CUSTOM_LABEL) {
                 modMessage(Component.translatable("sraddons.pc.cd.stop_hint", Component.literal("§c!clear")).withColor(0xAAAAAA))
             }
         }
