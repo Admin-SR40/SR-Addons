@@ -42,7 +42,7 @@ internal class ConfigStore(
         data: SRConfig.SRConfigData,
         rules: List<ChatAlertRule>,
     ): Boolean {
-        if (rules.any { it.keyword.isBlank() || it.subtitle.isBlank() || it.cooldown < 0 }) return false
+        if (rules.any { it.keyword.isBlank() || it.subtitle.isBlank() || it.cooldownTicks < 0 || it.durationTicks < 1 }) return false
         val snapshot = rules.toList()
         if (!save(data.copy(chatAlert = data.chatAlert.copy(entries = snapshot)))) return false
         // YACL keeps references to existing sections while a child screen is open.
@@ -112,10 +112,20 @@ private fun readRule(item: JsonObject): ChatAlertRule? =
     try {
         val fields = item.deepCopy()
         val sound = readSound(fields.remove("sound"))
+        // Only the legacy field uses seconds. A saved tick value must never be converted again.
+        val seconds = fields.remove("cooldown")
+        if (!fields.has("cooldownTicks") && seconds != null) {
+            fields.addProperty("cooldownTicks", ChatAlertRule.legacyCooldownTicks(seconds.asString.toInt()))
+        }
         val rule = GsonProvider.PLAIN.fromJson(fields, ChatAlertRule::class.java)
         rule
-            .copy(keyword = rule.keyword.trim(), subtitle = rule.subtitle.trim(), cooldown = rule.cooldown.coerceAtLeast(0), sound = sound)
-            .takeIf { it.keyword.isNotEmpty() && it.subtitle.isNotEmpty() }
+            .copy(
+                keyword = rule.keyword.trim(),
+                subtitle = rule.subtitle.trim(),
+                cooldownTicks = rule.cooldownTicks.coerceAtLeast(0),
+                durationTicks = rule.durationTicks.takeIf { it > 0 } ?: ChatAlertRule.DEFAULT_DURATION_TICKS,
+                sound = sound,
+            ).takeIf { it.keyword.isNotEmpty() && it.subtitle.isNotEmpty() }
     } catch (_: RuntimeException) {
         null
     }

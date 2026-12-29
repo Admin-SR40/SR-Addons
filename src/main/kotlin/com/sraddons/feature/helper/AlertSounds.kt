@@ -15,9 +15,10 @@ internal object AlertSounds {
         message: String,
         playSound: Boolean,
         custom: AlertSound?,
+        durationTicks: Int = TitleUtil.DEFAULT_SUBTITLE_TICKS,
     ) {
         val sound = SRConfig.settings.alertSounds.resolve(custom)
-        if (sound.showSubtitle) TitleUtil.showSubtitle(message)
+        if (sound.showSubtitle) TitleUtil.showSubtitle(message, stay = durationTicks)
         if (playSound) play(sound)
     }
 

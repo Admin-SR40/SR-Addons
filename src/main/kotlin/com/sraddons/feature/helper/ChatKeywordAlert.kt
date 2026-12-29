@@ -4,6 +4,7 @@ import com.sraddons.config.ChatAlertRule
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.partycommands.utils.COLOR_CODE_REGEX
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
+import net.minecraft.client.Minecraft
 
 object ChatKeywordAlert {
     private val matcher = ChatAlertMatcher()
@@ -14,8 +15,11 @@ object ChatKeywordAlert {
             val rules = config.entries
             if (!config.enabled || rules.isEmpty()) return@register
             val text = message.string.replace(COLOR_CODE_REGEX, "").trim()
-            val rule = matcher.match(rules, text, System.currentTimeMillis()) ?: return@register
-            AlertSounds.notify(rule.subtitle, config.playSound, rule.sound)
+            // Use the same client clock that advances Minecraft's subtitle timer.
+            val client = Minecraft.getInstance()
+            val nowTick = Integer.toUnsignedLong(client.gui.hud.guiTicks)
+            val rule = matcher.match(rules, text, nowTick) ?: return@register
+            AlertSounds.notify(rule.subtitle, config.playSound, rule.sound, rule.durationTicks)
         }
     }
 }
@@ -29,15 +33,15 @@ internal class ChatAlertMatcher {
     fun match(
         rules: List<ChatAlertRule>,
         text: String,
-        nowMs: Long,
+        nowTick: Long,
     ): ChatAlertRule? {
         if (rules !== current) {
             current = rules
             readyAt = LongArray(rules.size)
         }
         for ((index, rule) in rules.withIndex()) {
-            if (!rule.enabled || nowMs < readyAt[index] || !rule.matches(text)) continue
-            readyAt[index] = nowMs + rule.cooldown * 1_000L
+            if (!rule.enabled || nowTick < readyAt[index] || !rule.matches(text)) continue
+            readyAt[index] = nowTick + rule.cooldownTicks
             return rule
         }
         return null

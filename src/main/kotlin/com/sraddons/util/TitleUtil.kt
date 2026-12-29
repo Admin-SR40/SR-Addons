@@ -4,10 +4,12 @@ import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 
 object TitleUtil {
+    const val DEFAULT_SUBTITLE_TICKS = 20
+
     fun showSubtitle(
         text: String,
         fadeIn: Int = 0,
-        stay: Int = 20,
+        stay: Int = DEFAULT_SUBTITLE_TICKS,
         fadeOut: Int = 0,
     ) {
         val mc = Minecraft.getInstance()

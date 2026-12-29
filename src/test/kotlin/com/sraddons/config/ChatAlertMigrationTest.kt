@@ -40,6 +40,7 @@ class ChatAlertMigrationTest {
                 ChatAlertRule(keyword = "Ping", subtitle = "Alert"),
             )
         assertEquals(expected, data.chatAlert.entries)
+        assertTrue(data.chatAlert.entries.all { it.durationTicks == 20 })
         assertTrue(data.chatAlert.playSound)
         assertFalse(data.pingAlert.playSound)
         assertFalse(data.alertSounds.enabled)
@@ -52,6 +53,55 @@ class ChatAlertMigrationTest {
         assertEquals(data, GsonProvider.PLAIN.fromJson(saved, SRConfig.SRConfigData::class.java))
         assertTrue(store.save(data))
         assertEquals(legacy, backups.single().readText())
+    }
+
+    @Test
+    fun `structured seconds migrate once and custom tick values survive saving`() {
+        val previous =
+            """
+            {"chatAlert":{"entries":[
+              {"enabled":true,"keyword":"Boss","subtitle":"Go","cooldown":7,"matchMode":"EXACT"},
+              {"keyword":"A","subtitle":"B","cooldown":2147483647,"durationTicks":37},
+              {"keyword":"C","subtitle":"D","cooldownTicks":5,"durationTicks":1}
+            ]}}
+            """.trimIndent()
+        file.writeText(previous)
+        val root = JsonParser.parseString(previous).asJsonObject
+        assertTrue(store.prepare(root))
+        val data = GsonProvider.PLAIN.fromJson(root, SRConfig.SRConfigData::class.java)
+        val rules = data.chatAlert.entries
+        assertEquals(listOf(140, Int.MAX_VALUE, 5), rules.map { it.cooldownTicks })
+        assertEquals(listOf(20, 37, 1), rules.map { it.durationTicks })
+        assertTrue(store.save(data))
+        assertEquals(previous, backups.single().readText())
+        val migrated = JsonParser.parseString(file.readText()).asJsonObject
+        assertFalse(store.prepare(migrated))
+        assertEquals(data, GsonProvider.PLAIN.fromJson(migrated, SRConfig.SRConfigData::class.java))
+
+        val updated = rules.first().copy(cooldownTicks = 37, durationTicks = 45)
+        assertTrue(store.saveAlertRules(data, listOf(updated)))
+        val saved = JsonParser.parseString(file.readText()).asJsonObject
+        assertFalse(store.prepare(saved))
+        val loaded = GsonProvider.PLAIN.fromJson(saved, SRConfig.SRConfigData::class.java)
+        assertEquals(updated, loaded.chatAlert.entries.single())
+        assertEquals(previous, backups.single().readText())
+    }
+
+    @Test
+    fun `nonpositive durations fall back on load and are rejected on save`() {
+        for (invalid in listOf(0, -1)) {
+            val json = """{"chatAlert":{"entries":[{"keyword":"A","subtitle":"B","durationTicks":$invalid}]}}"""
+            val root = JsonParser.parseString(json).asJsonObject
+            assertTrue(store.prepare(root))
+            val data = GsonProvider.PLAIN.fromJson(root, SRConfig.SRConfigData::class.java)
+            val rule = data.chatAlert.entries.single()
+            assertEquals(20, rule.durationTicks)
+            file.writeText(json)
+            assertFalse(store.saveAlertRules(data, listOf(rule.copy(durationTicks = invalid))))
+            assertEquals(rule, data.chatAlert.entries.single())
+            assertEquals(json, file.readText())
+        }
+        assertTrue(backups.isEmpty())
     }
 
     @Test

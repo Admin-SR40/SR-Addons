@@ -103,6 +103,7 @@ Open **General → Text → Text replacements** or run `/sra replaceTexts edit`.
 Open **Alerts → Chat Keywords Alert → Manage rules** or run `/sra alert`. Search by keyword or subtitle, then edit, duplicate, toggle or reorder individual rules.
 
 - Choose **Contains**, **Starts with**, **Ends with** or **Exact**. Matching ignores case. Use `&` color codes in the subtitle and **Test alert** to preview it.
+- **Cooldown (ticks)** controls how soon the rule can trigger again. **Duration (ticks)** sets how long the subtitle stays on screen. Both use client ticks. The defaults are 100 ticks for cooldown and 20 ticks for duration. **Test alert** uses the selected duration. Legacy cooldowns in saved rules and clipboard exports convert from seconds at 20 ticks per second.
 - Move more specific rules above broader ones. Each message triggers the first enabled rule that matches and is off cooldown. Rules with the same keyword have independent cooldowns and sounds.
 - **Apply** updates the draft. **Save** on the list activates the rules. Save any changes to the master alert and sound switches separately in YACL.
 - Export copies only the rule list and its custom sounds to the clipboard. Import appends rules to the draft after confirmation.
@@ -145,7 +146,7 @@ All modules support **i18n** (English / 简体中文).
 | `/sra replaceTexts remove "<word>"` | Remove a text replacement |
 | `/sra replaceTexts list` | List custom replacements |
 | `/sra alert` | Open the chat alert rule editor |
-| `/sra alert add "<keyword>" "<subtitle>" [cooldown]` | Append a Contains rule with a cooldown in seconds (default 5) |
+| `/sra alert add "<keyword>" "<subtitle>" [cooldownTicks] [durationTicks]` | Add a Contains rule. Both arguments use ticks. Use 0 for no cooldown and at least 1 for duration. |
 | `/sra alert remove "<keyword>"` | Remove every rule with that keyword, ignoring case |
 | `/sra alert list` | List chat alert rules in priority order |
 | `/sra alert clear` | Remove all chat keyword alerts |

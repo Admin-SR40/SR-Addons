@@ -12,6 +12,11 @@ internal abstract class RuleClipboard<T : Any>(
 
     protected abstract fun read(obj: JsonObject): T
 
+    protected open fun readLegacy(
+        sourceFormat: String,
+        obj: JsonObject,
+    ): T = throw IllegalArgumentException("Unsupported rule format")
+
     fun encode(rules: List<T>): String {
         require(rules.isNotEmpty())
         val text = gson.toJson(mapOf("format" to format, "rules" to rules))
@@ -22,10 +27,12 @@ internal abstract class RuleClipboard<T : Any>(
     fun decode(text: String): List<T> {
         require(text.length in 1..MAX_LENGTH)
         val root = requireNotNull(gson.fromJson(text, JsonObject::class.java))
-        require(root.string("format") == format)
+        val sourceFormat = root.string("format")
         val items = root.getAsJsonArray("rules")
         require(items.size() > 0)
-        return items.map { read(it.asJsonObject) }
+        return items.map {
+            if (sourceFormat == format) read(it.asJsonObject) else readLegacy(sourceFormat, it.asJsonObject)
+        }
     }
 
     protected fun JsonObject.string(key: String): String {

@@ -33,9 +33,18 @@ internal object AlertCommands {
                             .argument("subtitle", StringArgumentType.string())
                             .executes { add(it) }
                             .then(
-                                ClientCommands.argument("cooldown", IntegerArgumentType.integer(0)).executes {
-                                    add(it, IntegerArgumentType.getInteger(it, "cooldown"))
-                                },
+                                ClientCommands
+                                    .argument("cooldownTicks", IntegerArgumentType.integer(0))
+                                    .executes { add(it, IntegerArgumentType.getInteger(it, "cooldownTicks")) }
+                                    .then(
+                                        ClientCommands.argument("durationTicks", IntegerArgumentType.integer(1)).executes {
+                                            add(
+                                                it,
+                                                IntegerArgumentType.getInteger(it, "cooldownTicks"),
+                                                IntegerArgumentType.getInteger(it, "durationTicks"),
+                                            )
+                                        },
+                                    ),
                             ),
                     ),
                 ),
@@ -64,7 +73,8 @@ internal object AlertCommands {
 
     private fun add(
         ctx: CommandContext<FabricClientCommandSource>,
-        cooldown: Int = 5,
+        cooldownTicks: Int = ChatAlertRule.DEFAULT_COOLDOWN_TICKS,
+        durationTicks: Int = ChatAlertRule.DEFAULT_DURATION_TICKS,
     ): Int {
         val keyword = StringArgumentType.getString(ctx, "keyword").trim()
         val subtitle = StringArgumentType.getString(ctx, "subtitle").trim()
@@ -72,15 +82,26 @@ internal object AlertCommands {
             ctx.source.sendError(message("empty"))
             return 0
         }
-        val rule = ChatAlertRule(keyword = keyword, subtitle = subtitle, cooldown = cooldown)
-        return save(ctx.source, rules + rule, message("added", keyword, subtitle, cooldown))
+        val rule = ChatAlertRule(keyword = keyword, subtitle = subtitle, cooldownTicks = cooldownTicks, durationTicks = durationTicks)
+        return save(ctx.source, rules + rule, message("added", keyword, subtitle, cooldownTicks, durationTicks))
     }
 
     private fun list(source: FabricClientCommandSource): Int {
         source.sendFeedback(Constants.makePrefix().copy().append(message("list_count", rules.size)))
         rules.forEachIndexed { i, rule ->
             val state = Component.translatable(if (rule.enabled) "sraddons.rules.on" else "sraddons.rules.off")
-            source.sendFeedback(message("list_entry", i + 1, rule.keyword, rule.subtitle, rule.cooldown, modeLabel(rule.matchMode), state))
+            source.sendFeedback(
+                message(
+                    "list_entry",
+                    i + 1,
+                    rule.keyword,
+                    rule.subtitle,
+                    rule.cooldownTicks,
+                    rule.durationTicks,
+                    modeLabel(rule.matchMode),
+                    state,
+                ),
+            )
         }
         return 1
     }

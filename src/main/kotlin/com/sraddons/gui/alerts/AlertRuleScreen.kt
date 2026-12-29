@@ -9,6 +9,7 @@ import com.sraddons.gui.rules.RuleForm
 import com.sraddons.gui.rules.modeLabel
 import com.sraddons.util.TitleUtil
 import net.minecraft.client.gui.GuiGraphicsExtractor
+import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.screens.Screen
 import net.minecraft.network.chat.CommonComponents
@@ -23,33 +24,33 @@ internal class AlertRuleScreen(
 ) : RuleForm(parent, editText("title")) {
     // Keep the draft outside the widgets. Resizing and returning from sound settings both rebuild the form.
     private var rule = initial
-    private var cooldown = initial.cooldown.toString()
+    private var cooldown = initial.cooldownTicks.toString()
+    private var duration = initial.durationTicks.toString()
     private var customSound = initial.sound?.bounded() ?: AlertSound()
     private var useCustom = initial.sound != null
     private var previewTicks = 0
+    private lateinit var test: Button
 
     override fun init() {
-        label(0, 0, span, title).apply { x = (this@AlertRuleScreen.width - width) / 2 }
-        label(0, 23, 66, editText("keyword"))
-        val keyword = input(68, 19, 240, editText("keyword"), rule.keyword, 512)
+        previewTicks = 0
+        label(0, 5, 195, title)
+        toggle(0, 109, editText("enabled"), rule.enabled) { rule = rule.copy(enabled = it) }.x = left + 199
+        label(0, 28, 66, editText("keyword"))
+        val keyword = input(68, 24, 240, editText("keyword"), rule.keyword, 512)
         keyword.setHint(editText("keyword_hint"))
-        label(0, 48, 66, editText("subtitle"))
-        val subtitle = input(68, 44, 240, editText("subtitle"), rule.subtitle, 512)
+        label(0, 52, 66, editText("subtitle"))
+        val subtitle = input(68, 48, 240, editText("subtitle"), rule.subtitle, 512)
         subtitle.setHint(editText("subtitle_hint"))
-        val preview = label(0, 68, 308, Component.empty())
-        label(0, 85, 308, editText("match").withColor(0xAAAAAA))
+        val preview = label(0, 72, 308, Component.empty())
+        label(0, 86, 308, editText("match").withColor(0xAAAAAA))
         choices(100, KeywordMatchMode.entries, { rule.matchMode }, ::modeLabel) { rule = rule.copy(matchMode = it) }
 
-        toggle(125, 109, editText("enabled"), rule.enabled) { rule = rule.copy(enabled = it) }
-        label(121, 129, 80, editText("cooldown"))
-        val seconds = input(225, 125, 61, editText("cooldown"), cooldown, 11)
-        seconds.setCentered(true)
-        val minus = button(203, 125, 20, Component.literal("-")) { seconds.value = (cooldown.toInt() - 1).toString() }
-        val plus = button(288, 125, 20, Component.literal("+")) { seconds.value = (cooldown.toInt() + 1).toString() }
+        val cooldownInput = TimeField(0, "cooldown", cooldown, 0)
+        val durationInput = TimeField(156, "duration", duration, 1)
         addSoundOptions()
 
-        val error = label(0, 189, 308, Component.empty())
-        val test = button(0, 208, 100, editText("test")) { testAlert() }
+        val error = label(0, 195, 308, Component.empty())
+        test = button(0, 208, 100, editText("test")) { testAlert() }
         test.setTooltip(Tooltip.create(editText("test_hint")))
         button(104, 208, 100, CommonComponents.GUI_CANCEL) { onClose() }
         val save =
@@ -58,7 +59,8 @@ internal class AlertRuleScreen(
                     rule.copy(
                         keyword = rule.keyword.trim(),
                         subtitle = rule.subtitle.trim(),
-                        cooldown = cooldown.toInt(),
+                        cooldownTicks = cooldown.toInt(),
+                        durationTicks = duration.toInt(),
                         sound = if (useCustom) customSound else null,
                     ),
                 )
@@ -66,18 +68,19 @@ internal class AlertRuleScreen(
             }
 
         fun validate() {
-            val duration = cooldown.toIntOrNull()
+            if (previewTicks > 0) stopPreview()
+            val validCooldown = cooldownInput.validate()
+            val validDuration = durationInput.validate()
             val problem =
                 when {
                     rule.keyword.isBlank() -> "empty_keyword"
                     rule.subtitle.isBlank() -> "empty_subtitle"
-                    duration == null || duration < 0 -> "invalid_cooldown"
+                    !validCooldown -> "invalid_cooldown"
+                    !validDuration -> "invalid_duration"
                     else -> null
                 }
-            minus.active = duration != null && duration > 0
-            plus.active = duration != null && duration in 0 until Int.MAX_VALUE
             error.message = if (problem == null) Component.empty() else editText(problem).withColor(0xFF7777)
-            test.active = rule.subtitle.isNotBlank()
+            test.active = rule.subtitle.isNotBlank() && validDuration
             save.active = problem == null
             preview.message =
                 if (rule.subtitle.isBlank()) {
@@ -94,17 +97,50 @@ internal class AlertRuleScreen(
             rule = rule.copy(subtitle = it)
             validate()
         }
-        seconds.setResponder {
+        cooldownInput.field.setResponder {
             cooldown = it
+            validate()
+        }
+        durationInput.field.setResponder {
+            duration = it
             validate()
         }
         validate()
     }
 
+    private inner class TimeField(
+        x: Int,
+        key: String,
+        initial: String,
+        private val minimum: Int,
+    ) {
+        private val name = editText(key)
+        val field = input(x + 22, 136, 108, name, initial, 11)
+        private val minus = button(x, 136, 20, Component.literal("-")) { step(-1) }
+        private val plus = button(x + 132, 136, 20, Component.literal("+")) { step(1) }
+
+        init {
+            label(x + (152 - font.width(name)) / 2, 123, 152, name)
+            field.setCentered(true)
+            field.setTooltip(Tooltip.create(editText("${key}_hint")))
+        }
+
+        private fun step(delta: Int) {
+            field.value = (field.value.toInt() + delta).toString()
+        }
+
+        fun validate(): Boolean {
+            val value = field.value.toIntOrNull()
+            minus.active = value != null && value > minimum
+            plus.active = value != null && value in minimum until Int.MAX_VALUE
+            return value != null && value >= minimum
+        }
+    }
+
     private fun addSoundOptions() {
-        val hint = label(0, 174, 308, Component.empty())
+        val hint = label(0, 183, 308, Component.empty())
         val configure =
-            button(114, 150, 194, editText("configure")) {
+            button(114, 160, 194, editText("configure")) {
                 minecraft.gui.setScreen(
                     AlertSoundScreen(this, customSound) {
                         customSound = it
@@ -120,10 +156,10 @@ internal class AlertRuleScreen(
                 when {
                     useCustom && !SRConfig.settings.alertSounds.enabled -> editText("custom_disabled").withColor(0xFFCC55)
                     !SRConfig.settings.chatAlert.playSound -> editText("muted").withColor(0xFFCC55)
-                    else -> editText("cooldown_hint").withColor(0xAAAAAA)
+                    else -> editText("timing_hint").withColor(0xAAAAAA)
                 }
         }
-        toggle(150, 109, editText("custom"), useCustom) {
+        toggle(160, 109, editText("custom"), useCustom) {
             useCustom = it
             refresh()
         }
@@ -131,13 +167,22 @@ internal class AlertRuleScreen(
     }
 
     private fun testAlert() {
+        if (previewTicks > 0) return stopPreview()
         val sound = if (useCustom) customSound else AlertSound()
         AlertSounds.play(sound)
-        previewTicks = if (sound.showSubtitle) 20 else 0
+        if (sound.showSubtitle) {
+            previewTicks = duration.toInt()
+            test.message = editText("stop")
+        }
+    }
+
+    private fun stopPreview() {
+        previewTicks = 0
+        test.message = editText("test")
     }
 
     override fun tick() {
-        if (previewTicks > 0) previewTicks--
+        if (previewTicks > 0 && --previewTicks == 0) stopPreview()
     }
 
     // A menu can cover the HUD. Draw the test here without interrupting an in-game title.

@@ -24,7 +24,7 @@ internal class AlertRulesScreen(
 
     override fun description(rule: ChatAlertRule) =
         Component
-            .translatable("sraddons.rules.summary", modeLabel(rule.matchMode), rule.cooldown)
+            .translatable("sraddons.rules.summary", modeLabel(rule.matchMode), rule.cooldownTicks, rule.durationTicks)
             .append("  ")
             .append(Component.literal(TitleUtil.parseColorCodes(rule.subtitle)))
 
