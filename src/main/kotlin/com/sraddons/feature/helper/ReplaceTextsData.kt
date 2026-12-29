@@ -2,7 +2,7 @@ package com.sraddons.feature.helper
 
 import com.google.gson.reflect.TypeToken
 import com.sraddons.util.GsonProvider
-import com.sraddons.util.saveJsonAtomic
+import com.sraddons.util.trySaveJsonAtomic
 import net.fabricmc.loader.api.FabricLoader
 import org.apache.logging.log4j.LogManager
 import java.io.File
@@ -16,18 +16,16 @@ object ReplaceTextsData {
             "sraddons-replace-texts.json",
         )
 
-    fun load(): MutableMap<String, String> {
-        if (!FILE.exists()) return mutableMapOf()
+    fun load(): Map<String, String>? {
+        if (!FILE.exists()) return emptyMap()
         return try {
-            GSON.fromJson(FILE.readText(), object : TypeToken<MutableMap<String, String>>() {}.type)
-                ?: mutableMapOf()
+            val data = GSON.fromJson(FILE.readText(), object : TypeToken<LinkedHashMap<String, String?>>() {})
+            requireNotNull(data).mapValues { requireNotNull(it.value) }
         } catch (e: Exception) {
             LOGGER.error("Failed to load replace-texts data", e)
-            mutableMapOf()
+            null
         }
     }
 
-    fun save(data: Map<String, String>) {
-        saveJsonAtomic(FILE, GSON, data, LOGGER)
-    }
+    fun save(data: Map<String, String>): Boolean = trySaveJsonAtomic(FILE, GSON, data, LOGGER)
 }

@@ -16,6 +16,10 @@ import net.minecraft.world.item.ItemStack
 internal class SwapEditor(
     private val parent: InventoryScreen,
 ) : Screen(swapText("title")) {
+    private companion object {
+        const val MEMBERS_PER_PAGE = 4
+    }
+
     private val data = QuickSwap.data
     private val groups get() = data.current.groups
     private val left get() = (width - 308) / 2
@@ -100,7 +104,9 @@ internal class SwapEditor(
         validate(draft)
 
         button(0, 66, 20, prev) { selectGroup(group - 1) }.active = groups.size > 1
-        label(21, 70, 100, swapText("group", group + 1, groups.size))
+        val groupName = data.current.groupNames[group]
+        val groupLabel = groupName?.let { Component.literal("#${group + 1} $it") } ?: swapText("group", group + 1, groups.size)
+        button(22, 66, 98, groupLabel, action = ::findGroup).setTooltip(Tooltip.create(swapText("find_hint")))
         button(122, 66, 20, next) { selectGroup(group + 1) }.active = groups.size > 1
         button(146, 66, 78, swapText("add_group")) {
             groups.add(linkedSetOf())
@@ -112,7 +118,7 @@ internal class SwapEditor(
         label(0, 93, 162, swapText("inventory"))
         inventoryPreview()
         val items = groups[group]
-        val pages = ((items.size + 3) / 4).coerceAtLeast(1)
+        val pages = ((items.size + MEMBERS_PER_PAGE - 1) / MEMBERS_PER_PAGE).coerceAtLeast(1)
         page = page.coerceAtMost(pages - 1)
         label(172, 93, 92, swapText("members", items.size))
         button(268, 91, 19, prev, 16) {
@@ -124,13 +130,23 @@ internal class SwapEditor(
             rebuildWidgets()
         }.active = page < pages - 1
         if (items.isEmpty()) label(172, 144, 136, swapText("empty"))
-        items.drop(page * 4).take(4).forEachIndexed { row, id ->
-            val name = id.split('_').joinToString(" ") { it.lowercase().replaceFirstChar(Char::uppercase) }
+        items.drop(page * MEMBERS_PER_PAGE).take(MEMBERS_PER_PAGE).forEachIndexed { row, id ->
+            val name = swapItemName(id)
             button(172, 110 + row * 20, 136, Component.literal(name), 18) { toggle(id) }
                 .setTooltip(Tooltip.create(Component.literal(id).append("\n").append(swapText("remove"))))
         }
         label(0, 192, 308, swapText("hint"))
-        button(0, 208, 308, CommonComponents.GUI_DONE) { onClose() }
+        button(0, 208, 152, swapText("find"), action = ::findGroup).setTooltip(Tooltip.create(swapText("find_hint")))
+        button(156, 208, 152, CommonComponents.GUI_DONE) { onClose() }
+    }
+
+    private fun findGroup() {
+        minecraft.gui.setScreen(
+            SwapGroupScreen(this, data.current, group) { hit ->
+                group = hit.index
+                page = hit.itemIndex / MEMBERS_PER_PAGE
+            },
+        )
     }
 
     private fun selectGroup(index: Int) {
@@ -188,7 +204,7 @@ internal class SwapEditor(
                             draft = ""
                             group = 0
                         } else {
-                            groups.removeAt(group)
+                            data.current.removeGroup(group)
                             group = group.coerceAtMost(groups.lastIndex)
                         }
                         page = 0

@@ -65,7 +65,7 @@ object FunCommands {
                         Command
                             .literal("8ball")
                             .executes {
-                                if (SRConfig.isCommandEnabled("eightball")) {
+                                if (SRConfig.isCommandEnabled("8ball") && SRConfig.isCommandEnabled("eightball")) {
                                     respond(
                                         formatResponse(
                                             Component.translatable("sraddons.pc.fun.eightball.label"),

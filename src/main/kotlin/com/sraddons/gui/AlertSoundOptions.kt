@@ -27,49 +27,33 @@ internal object AlertSoundOptions {
                 .soundManager
                 .availableSounds
                 .map { it.toString() }
-        val category =
-            ConfigCategory
-                .createBuilder()
-                .name(label("title"))
-                .tooltip(label("desc"))
-                .option(
-                    Option
-                        .createBuilder<Boolean>()
-                        .name(label("enabled"))
-                        .description(OptionDescription.of(label("desc")))
-                        .binding(false, { config.enabled }, { config.enabled = it })
-                        .controller(TickBoxControllerBuilder::create)
-                        .build(),
-                ).group(group(label("rag_cast"), sounds, config.ragCast) { config.ragCast = it })
-                .group(group(label("rag_cancel"), sounds, config.ragCancel) { config.ragCancel = it })
-                .group(group(label("ping"), sounds, config.ping) { config.ping = it })
-                .group(group(label("tps"), sounds, config.tps) { config.tps = it })
-
-        val keywords =
-            SRConfig.settings.chatAlert.entries
-                .map { it.substringBefore(" | ").trim() }
-                .filter { it.isNotEmpty() }
-                .distinctBy { it.lowercase() }
-        for (keyword in keywords) {
-            val name = Component.translatable("sraddons.gui.sounds.keyword", keyword)
-            category.group(
-                group(name, sounds, config.keyword(keyword) ?: defaults, keyword = true) {
-                    config.keywords[keyword.lowercase()] = it
-                },
-            )
-        }
-        return category.build()
+        return ConfigCategory
+            .createBuilder()
+            .name(label("title"))
+            .tooltip(label("desc"))
+            .option(
+                Option
+                    .createBuilder<Boolean>()
+                    .name(label("enabled"))
+                    .description(OptionDescription.of(label("desc")))
+                    .binding(false, { config.enabled }, { config.enabled = it })
+                    .controller(TickBoxControllerBuilder::create)
+                    .build(),
+            ).group(group(label("rag_cast"), sounds, config.ragCast) { config.ragCast = it })
+            .group(group(label("rag_cancel"), sounds, config.ragCancel) { config.ragCancel = it })
+            .group(group(label("ping"), sounds, config.ping) { config.ping = it })
+            .group(group(label("tps"), sounds, config.tps) { config.tps = it })
+            .build()
     }
 
     private fun group(
         title: Component,
         sounds: List<String>,
         current: AlertSound,
-        keyword: Boolean = false,
         save: (AlertSound) -> Unit,
     ): OptionGroup {
         // Keep edits pending until YACL saves. Each changed field must build on
-        // earlier fields applied in the same save, including for a new keyword.
+        // earlier fields applied in the same save.
         var value = current.bounded()
 
         fun update(next: AlertSound) {
@@ -96,15 +80,7 @@ internal object AlertSoundOptions {
             .name(title)
             .collapsed(true)
             .options(listOf(id, volume, pitch, plays, interval))
-            .optionIf(keyword) {
-                Option
-                    .createBuilder<Boolean>()
-                    .name(label("subtitle"))
-                    .description(OptionDescription.of(label("subtitle.desc")))
-                    .binding(true, { value.showSubtitle }, { update(value.copy(showSubtitle = it)) })
-                    .controller(TickBoxControllerBuilder::create)
-                    .build()
-            }.option(
+            .option(
                 ButtonOption
                     .createBuilder()
                     .name(label("preview"))

@@ -6,18 +6,7 @@ data class AlertSoundsConfig(
     var ragCancel: AlertSound = AlertSound(),
     var ping: AlertSound = AlertSound(),
     var tps: AlertSound = AlertSound(),
-    val keywords: MutableMap<String, AlertSound> = mutableMapOf(),
 ) {
-    // Match keywords case-insensitively, just like the alert matcher. Reordering
-    // rules or changing subtitle text and cooldowns must not move their sounds.
-    fun keyword(keyword: String): AlertSound? = keywords[keyword.trim().lowercase()]
-
-    fun retainKeywords(entries: List<String>) {
-        if (keywords.isEmpty()) return
-        val active = entries.mapTo(hashSetOf()) { it.substringBefore(" | ").trim().lowercase() }
-        keywords.entries.removeIf { it.key !in active || it.value == DEFAULT }
-    }
-
     fun resolve(sound: AlertSound?): AlertSound = if (enabled && sound != null) sound else DEFAULT
 
     private companion object {

@@ -20,6 +20,28 @@ internal class SwapProfile(
     var name: String,
     val groups: MutableList<MutableSet<String>> = mutableListOf(linkedSetOf()),
 ) {
+    // Keep groups as ordered arrays of IDs. Labels only affect the editor.
+    val groupNames = mutableMapOf<Int, String>()
+
+    fun renameGroup(
+        index: Int,
+        raw: String,
+    ): Boolean {
+        val label = raw.trim()
+        if (index !in groups.indices || (label.isNotEmpty() && !validLabel(label))) return false
+        if (label.isEmpty()) groupNames.remove(index) else groupNames[index] = label
+        return true
+    }
+
+    fun removeGroup(index: Int) {
+        if (groups.size <= 1 || index !in groups.indices) return
+        groups.removeAt(index)
+        groupNames.remove(index)
+        for (i in index until groups.size) {
+            groupNames.remove(i + 1)?.let { groupNames[i] = it }
+        }
+    }
+
     fun toggle(
         group: Int,
         id: String,
@@ -103,7 +125,9 @@ internal class SwapProfiles(
         if (!validLabel(label) || profiles.any { it.name.equals(label, ignoreCase = true) }) return false
         val profile =
             if (copyCurrent) {
-                SwapProfile(label, current.groups.mapTo(mutableListOf()) { LinkedHashSet(it) })
+                SwapProfile(label, current.groups.mapTo(mutableListOf()) { LinkedHashSet(it) }).also {
+                    it.groupNames.putAll(current.groupNames)
+                }
             } else {
                 SwapProfile(label)
             }
@@ -160,7 +184,14 @@ internal class SwapStore(
                         }
                         groups.add(ids)
                     }
-                    SwapProfile(name.asString, groups)
+                    SwapProfile(name.asString, groups).also { restored ->
+                        // Missing or malformed optional labels must never reset valid bindings.
+                        val names = profile["groupNames"] as? JsonObject
+                        for ((key, value) in names?.entrySet().orEmpty()) {
+                            val index = key.toIntOrNull() ?: continue
+                            if (value.isJsonPrimitive && value.asJsonPrimitive.isString) restored.renameGroup(index, value.asString)
+                        }
+                    }
                 }
             SwapProfiles(enabled.asBoolean, active.asString.toInt(), profiles).also { validate(it) }
         } catch (_: Exception) {
@@ -175,6 +206,7 @@ internal class SwapStore(
         for (profile in data.profiles) {
             require(validLabel(profile.name) && names.add(profile.name))
             require(profile.groups.isNotEmpty())
+            require(profile.groupNames.all { (index, label) -> index in profile.groups.indices && validLabel(label) })
             val seen = mutableSetOf<String>()
             for (group in profile.groups) {
                 require(group.all { id -> swapId(id) == id && seen.add(id) })

@@ -1,6 +1,5 @@
 package com.sraddons.command
 
-import com.mojang.brigadier.arguments.IntegerArgumentType
 import com.mojang.brigadier.arguments.StringArgumentType
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.helper.TextReplacer
@@ -33,6 +32,7 @@ object SRACommand {
                     .literal("reload")
                     .executes { context ->
                         SRConfig.load()
+                        TextReplacer.init()
                         try {
                             com.sraddons.feature.partycommands.commands.Commands
                                 .rebuildDispatcher()
@@ -198,6 +198,8 @@ object SRACommand {
                         .literal("§7/sra calc <expression> §8- §f")
                         .append(Component.translatable("sraddons.command.help.calc_desc")),
                 )
+                context.source.sendFeedback(Component.translatable("sraddons.command.help.alert"))
+                context.source.sendFeedback(Component.translatable("sraddons.command.help.replace_texts_edit"))
                 context.source.sendFeedback(
                     Component.translatable("sraddons.command.help.replace_texts_add"),
                 )
@@ -214,13 +216,19 @@ object SRACommand {
             val rtNode =
                 ClientCommands
                     .literal("replaceTexts")
-                    .executes { context ->
+                    .then(
+                        ClientCommands.literal("edit").executes {
+                            SRConfigGui.openReplacements()
+                            1
+                        },
+                    ).executes { context ->
                         val prefix = Constants.makePrefix()
                         context.source.sendFeedback(
                             prefix
                                 .copy()
                                 .append(Component.translatable("sraddons.command.rt.title").withColor(0x55FFFF)),
                         )
+                        context.source.sendFeedback(Component.translatable("sraddons.command.help.replace_texts_edit"))
                         context.source.sendFeedback(
                             Component.translatable("sraddons.command.help.replace_texts_add"),
                         )
@@ -256,7 +264,10 @@ object SRACommand {
                                                 val word = StringArgumentType.getString(context, "word")
                                                 val replacement = StringArgumentType.getString(context, "replacement")
                                                 val prefix = Constants.makePrefix()
-                                                TextReplacer.add(word, replacement)
+                                                if (!TextReplacer.add(word, replacement)) {
+                                                    context.source.sendError(Component.translatable("sraddons.replacer.save_error"))
+                                                    return@executes 0
+                                                }
                                                 context.source.sendFeedback(
                                                     prefix
                                                         .copy()
@@ -280,7 +291,7 @@ object SRACommand {
                                 ClientCommands
                                     .argument("word", StringArgumentType.string())
                                     .suggests { _, builder ->
-                                        TextReplacer.getCustoms().keys.forEach { builder.suggest("\"$it\"") }
+                                        TextReplacer.getCustoms().keys.forEach { builder.suggest(StringArgumentType.escapeIfRequired(it)) }
                                         builder.buildFuture()
                                     }.executes { context ->
                                         val word = StringArgumentType.getString(context, "word")
@@ -293,6 +304,9 @@ object SRACommand {
                                                         Component.translatable("sraddons.command.rt.removed", word).withColor(0x55FF55),
                                                     ),
                                             )
+                                        } else if (word in TextReplacer.getCustoms()) {
+                                            context.source.sendError(Component.translatable("sraddons.replacer.save_error"))
+                                            return@executes 0
                                         } else {
                                             context.source.sendFeedback(
                                                 prefix
@@ -348,7 +362,7 @@ object SRACommand {
                 .then(updateNode)
                 .then(calcNode)
                 .then(rtNode)
-                .then(buildAlertNode())
+                .then(AlertCommands.node())
                 .also { dispatcher.register(it) }
 
             // Standalone /calc command (with TAB completion)
@@ -399,169 +413,6 @@ object SRACommand {
             )
         }
     }
-
-    private fun buildAlertNode() =
-        ClientCommands
-            .literal("alert")
-            .executes { context ->
-                val prefix = Constants.makePrefix()
-                context.source.sendFeedback(
-                    prefix.copy().append(Component.translatable("sraddons.command.alert.title").withColor(0x55FFFF)),
-                )
-                context.source.sendFeedback(Component.translatable("sraddons.command.alert.help_add"))
-                context.source.sendFeedback(Component.translatable("sraddons.command.alert.help_remove"))
-                context.source.sendFeedback(Component.translatable("sraddons.command.alert.help_list"))
-                context.source.sendFeedback(Component.translatable("sraddons.command.alert.help_clear"))
-                1
-            }.then(
-                ClientCommands
-                    .literal("add")
-                    .then(
-                        ClientCommands
-                            .argument("keyword", StringArgumentType.string())
-                            .then(
-                                ClientCommands
-                                    .argument("subtitle", StringArgumentType.string())
-                                    .executes { context ->
-                                        val keyword = StringArgumentType.getString(context, "keyword")
-                                        val subtitle = StringArgumentType.getString(context, "subtitle")
-                                        val prefix = Constants.makePrefix()
-                                        SRConfig.settings.chatAlert.entries
-                                            .add("$keyword | $subtitle | 5 | yes | yes")
-                                        SRConfig.save()
-                                        context.source.sendFeedback(
-                                            prefix
-                                                .copy()
-                                                .append(
-                                                    Component
-                                                        .translatable(
-                                                            "sraddons.command.alert.added_default",
-                                                            keyword,
-                                                            subtitle,
-                                                        ).withColor(0x55FF55),
-                                                ),
-                                        )
-                                        1
-                                    }.then(
-                                        ClientCommands
-                                            .argument("cooldown", IntegerArgumentType.integer(0))
-                                            .executes { context ->
-                                                val keyword = StringArgumentType.getString(context, "keyword")
-                                                val subtitle = StringArgumentType.getString(context, "subtitle")
-                                                val cooldown = IntegerArgumentType.getInteger(context, "cooldown")
-                                                val prefix = Constants.makePrefix()
-                                                SRConfig.settings.chatAlert.entries
-                                                    .add("$keyword | $subtitle | $cooldown | yes | yes")
-                                                SRConfig.save()
-                                                context.source.sendFeedback(
-                                                    prefix
-                                                        .copy()
-                                                        .append(
-                                                            Component
-                                                                .translatable(
-                                                                    "sraddons.command.alert.added",
-                                                                    keyword,
-                                                                    subtitle,
-                                                                    cooldown,
-                                                                ).withColor(0x55FF55),
-                                                        ),
-                                                )
-                                                1
-                                            },
-                                    ),
-                            ),
-                    ),
-            ).then(
-                ClientCommands
-                    .literal("remove")
-                    .then(
-                        ClientCommands
-                            .argument("keyword", StringArgumentType.string())
-                            .suggests { _, builder ->
-                                SRConfig.settings.chatAlert.entries.forEach { entry ->
-                                    val kw = entry.split(" | ").getOrElse(0) { entry }
-                                    builder.suggest("\"$kw\"")
-                                }
-                                builder.buildFuture()
-                            }.executes { context ->
-                                val keyword = StringArgumentType.getString(context, "keyword")
-                                val prefix = Constants.makePrefix()
-                                val removed =
-                                    SRConfig.settings.chatAlert.entries.removeAll {
-                                        it.split(" | ").getOrElse(0) { "" }.equals(keyword, ignoreCase = true)
-                                    }
-                                if (removed) {
-                                    SRConfig.save()
-                                    context.source.sendFeedback(
-                                        prefix
-                                            .copy()
-                                            .append(Component.translatable("sraddons.command.alert.removed", keyword).withColor(0x55FF55)),
-                                    )
-                                } else {
-                                    context.source.sendFeedback(
-                                        prefix
-                                            .copy()
-                                            .append(
-                                                Component.translatable("sraddons.command.alert.not_found", keyword).withColor(0xFF5555),
-                                            ),
-                                    )
-                                }
-                                1
-                            },
-                    ),
-            ).then(
-                ClientCommands
-                    .literal("list")
-                    .executes { context ->
-                        val prefix = Constants.makePrefix()
-                        val entries = SRConfig.settings.chatAlert.entries
-                        if (entries.isEmpty()) {
-                            context.source.sendFeedback(
-                                prefix.copy().append(Component.translatable("sraddons.command.alert.no_alerts").withColor(0xAAAAAA)),
-                            )
-                        } else {
-                            context.source.sendFeedback(
-                                prefix.copy().append(
-                                    Component.translatable("sraddons.command.alert.list_count", entries.size).withColor(0x55FFFF),
-                                ),
-                            )
-                            entries.forEachIndexed { i, raw ->
-                                val parts = raw.split(" | ", limit = 5)
-                                val kw = parts.getOrElse(0) { "" }
-                                val sub = parts.getOrElse(1) { "" }
-                                val cd = parts.getOrElse(2) { "5" }
-                                val ignorePrefix = parts.getOrElse(3) { "yes" }
-                                val ignoreSuffix = parts.getOrElse(4) { "yes" }
-                                val flags =
-                                    when {
-                                        ignorePrefix == "no" && ignoreSuffix == "no" -> "exact"
-                                        ignorePrefix == "no" -> "prefix"
-                                        ignoreSuffix == "no" -> "suffix"
-                                        else -> "contains"
-                                    }
-                                context.source.sendFeedback(
-                                    prefix.copy().append(
-                                        Component.translatable("sraddons.command.alert.list_entry", i + 1, kw, sub, cd, flags),
-                                    ),
-                                )
-                            }
-                        }
-                        1
-                    },
-            ).then(
-                ClientCommands
-                    .literal("clear")
-                    .executes { context ->
-                        val prefix = Constants.makePrefix()
-                        SRConfig.settings.chatAlert.entries
-                            .clear()
-                        SRConfig.save()
-                        context.source.sendFeedback(
-                            prefix.copy().append(Component.translatable("sraddons.command.alert.cleared").withColor(0x55FF55)),
-                        )
-                        1
-                    },
-            )
 
     private fun openGuiCommand(
         context: com.mojang.brigadier.context.CommandContext<net.fabricmc.fabric.api.client.command.v2.FabricClientCommandSource>,

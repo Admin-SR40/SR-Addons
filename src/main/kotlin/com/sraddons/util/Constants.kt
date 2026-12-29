@@ -18,6 +18,16 @@ fun <T> saveJsonAtomic(
     data: T,
     logger: Logger,
 ) {
+    trySaveJsonAtomic(file, gson, data, logger)
+}
+
+@IgnorableReturnValue
+internal fun <T> trySaveJsonAtomic(
+    file: File,
+    gson: Gson,
+    data: T,
+    logger: Logger,
+): Boolean {
     val tmpFile = File(file.parentFile, "${file.name}.tmp")
     try {
         OutputStreamWriter(FileOutputStream(tmpFile), StandardCharsets.UTF_8).use { writer ->
@@ -33,9 +43,11 @@ fun <T> saveJsonAtomic(
         } catch (e: AtomicMoveNotSupportedException) {
             Files.move(tmpFile.toPath(), file.toPath(), StandardCopyOption.REPLACE_EXISTING)
         }
+        return true
     } catch (e: Exception) {
         logger.error("Failed to save ${file.name}", e)
         tmpFile.delete()
+        return false
     }
 }
 

@@ -2,12 +2,14 @@ package com.sraddons.gui
 
 import com.sraddons.config.SRConfig
 import com.sraddons.config.toColor
+import com.sraddons.feature.helper.TextReplacer
 import com.sraddons.feature.keyprofiles.KeyProfileClient
+import com.sraddons.gui.alerts.AlertRulesScreen
+import com.sraddons.gui.party.PartyCommandsScreen
+import com.sraddons.gui.replacer.TextReplacerScreen
 import com.sraddons.util.Scheduler
-import dev.isxander.yacl3.api.Binding
 import dev.isxander.yacl3.api.ButtonOption
 import dev.isxander.yacl3.api.ConfigCategory
-import dev.isxander.yacl3.api.ListOption
 import dev.isxander.yacl3.api.Option
 import dev.isxander.yacl3.api.OptionDescription
 import dev.isxander.yacl3.api.OptionGroup
@@ -121,6 +123,18 @@ object SRConfigGui {
             .build()
             .let { SRConfigScreen(it, parent) }
 
+    private fun editorButton(
+        key: String,
+        action: (Screen) -> Screen,
+        text: String = "sraddons.rules.manage",
+    ) = ButtonOption
+        .createBuilder()
+        .name(Component.translatable(key))
+        .description(OptionDescription.of(Component.translatable("$key.desc")))
+        .text(Component.translatable(text))
+        .action { screen, _ -> Minecraft.getInstance().gui.setScreen(action(screen)) }
+        .build()
+
     // ========== General Category ==========
 
     private fun createGeneralCategory(): ConfigCategory =
@@ -179,8 +193,13 @@ object SRConfigGui {
             .description(OptionDescription.of(Component.translatable(guiKey("general.text.desc"))))
             .collapsed(true)
             .option(boolOpt("general.replace_texts_enabled", false, { g.replaceTextsEnabled }, { g.replaceTextsEnabled = it }))
-            .option(boolOpt("general.highlight_dev_name", true, { g.highlightDevName }, { g.highlightDevName = it }))
-            .build()
+            .option(editorButton("sraddons.replacer.title", ::TextReplacerScreen))
+            .option(
+                boolOpt("general.highlight_dev_name", true, { g.highlightDevName }) {
+                    g.highlightDevName = it
+                    TextReplacer.rebuild()
+                },
+            ).build()
     }
 
     private fun createCooldownGroup(): OptionGroup {
@@ -220,58 +239,6 @@ object SRConfigGui {
 
     // ========== PartyCommands Category ==========
 
-    private data class CommandToggleGroup(
-        val nameKey: String,
-        val descKey: String,
-        val commands: List<String>,
-    )
-
-    private val PC_TOGGLE_GROUPS =
-        listOf(
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.party_mgmt",
-                "sraddons.gui.pc.group.party_mgmt.desc",
-                listOf(
-                    "warp",
-                    "allinvite",
-                    "kick",
-                    "kickoffline",
-                    "kickall",
-                    "promote",
-                    "demote",
-                    "transfer",
-                    "disband",
-                    "invite",
-                    "leave",
-                ),
-            ),
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.queue.f",
-                "sraddons.gui.pc.group.queue.f.desc",
-                listOf("f1", "f2", "f3", "f4", "f5", "f6", "f7"),
-            ),
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.queue.m",
-                "sraddons.gui.pc.group.queue.m.desc",
-                listOf("m1", "m2", "m3", "m4", "m5", "m6", "m7"),
-            ),
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.queue.t",
-                "sraddons.gui.pc.group.queue.t.desc",
-                listOf("t1", "t2", "t3", "t4", "t5"),
-            ),
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.info",
-                "sraddons.gui.pc.group.info.desc",
-                listOf("ping", "tps", "fps", "time", "location", "coords", "holding", "status", "countdown"),
-            ),
-            CommandToggleGroup(
-                "sraddons.gui.pc.group.fun",
-                "sraddons.gui.pc.group.fun.desc",
-                listOf("coinflip", "8ball", "dice", "boop"),
-            ),
-        )
-
     private fun createPartyCommandsCategory(): ConfigCategory =
         ConfigCategory
             .createBuilder()
@@ -280,7 +247,6 @@ object SRConfigGui {
             .group(createPCBasicSettingsGroup())
             .group(createPCResponseGroup())
             .group(createPCDelaysGroup())
-            .also { category -> PC_TOGGLE_GROUPS.forEach { group -> category.group(createPCToggleGroup(group)) } }
             .group(createPCNoteGroup())
             .build()
 
@@ -293,6 +259,7 @@ object SRConfigGui {
             .collapsed(false)
             .option(boolOpt("pc.mod_enabled", true, { pc.enabled }, { pc.enabled = it }))
             .option(strOpt("pc.command_prefix", "!", { pc.prefix }, { pc.prefix = it }))
+            .option(editorButton("sraddons.gui.pc.manage", ::PartyCommandsScreen, "sraddons.gui.pc.manage.open"))
             .build()
     }
 
@@ -328,39 +295,6 @@ object SRConfigGui {
                 intOpt("pc.update_init_delay", 500, 100, 5000, 100, { pc.partyListInitialDelayMs }, { pc.partyListInitialDelayMs = it }),
             ).option(intOpt("pc.update_delay", 1500, 100, 10000, 100, { pc.partyListUpdateDelayMs }, { pc.partyListUpdateDelayMs = it }))
             .build()
-    }
-
-    private fun createPCToggleGroup(group: CommandToggleGroup): OptionGroup {
-        val builder =
-            OptionGroup
-                .createBuilder()
-                .name(Component.translatable(group.nameKey))
-                .description(OptionDescription.of(Component.translatable(group.descKey)))
-                .collapsed(true)
-        group.commands.forEach { cmd ->
-            builder.option(
-                Option
-                    .createBuilder<Boolean>()
-                    .name(Component.translatable("sraddons.gui.pc.toggle.$cmd"))
-                    .description(OptionDescription.of(Component.translatable("sraddons.gui.pc.toggle.$cmd.desc")))
-                    .binding(
-                        true,
-                        { SRConfig.isCommandEnabled(cmd) },
-                        { enabled ->
-                            if (enabled) {
-                                SRConfig.settings.partyCommands.disabledCommands.remove(
-                                    cmd,
-                                )
-                            } else {
-                                SRConfig.settings.partyCommands.disabledCommands
-                                    .add(cmd)
-                            }
-                        },
-                    ).controller(TickBoxControllerBuilder::create)
-                    .build(),
-            )
-        }
-        return builder.build()
     }
 
     private fun createPCNoteGroup(): OptionGroup {
@@ -573,30 +507,6 @@ object SRConfigGui {
             .group(createPingAlertGroup())
             .group(createTpsAlertGroup())
             .group(createChatAlertGroup())
-            .group(createChatAlertList())
-            .build()
-
-    private fun createChatAlertList() =
-        ListOption
-            .createBuilder<String>()
-            .name(Component.translatable(guiKey("alerts.chat_alert.entries")))
-            .description(OptionDescription.of(Component.translatable(guiKey("alerts.chat_alert.entries.desc"))))
-            .binding(
-                Binding.generic(
-                    mutableListOf(),
-                    {
-                        SRConfig.settings.chatAlert.entries
-                            .toMutableList()
-                    },
-                    {
-                        SRConfig.settings.chatAlert.entries
-                            .clear()
-                        SRConfig.settings.chatAlert.entries
-                            .addAll(it)
-                    },
-                ),
-            ).controller(StringControllerBuilder::create)
-            .initial("keyword | subtitle | 5 | yes | yes")
             .build()
 
     private fun createRagnarockGroup(): OptionGroup {
@@ -660,18 +570,26 @@ object SRConfigGui {
             .createBuilder()
             .name(Component.translatable(guiKey("alerts.chat_alert")))
             .description(OptionDescription.of(Component.translatable(guiKey("alerts.chat_alert.desc"))))
-            .collapsed(true)
+            .collapsed(false)
             .option(boolOpt("alerts.chat_alert.enabled", true, { ca.enabled }, { ca.enabled = it }))
             .option(boolOpt("alerts.chat_alert.play_sound", true, { ca.playSound }, { ca.playSound = it }))
-            .build()
+            .option(
+                editorButton(guiKey("alerts.chat_alert.entries"), ::AlertRulesScreen),
+            ).build()
     }
 
     // ========== Utility ==========
 
-    fun open() {
+    fun open() = openScreen(::createScreen)
+
+    internal fun openAlertRules() = openScreen(::AlertRulesScreen)
+
+    internal fun openReplacements() = openScreen(::TextReplacerScreen)
+
+    private fun openScreen(create: (Screen?) -> Screen) {
         val mc = Minecraft.getInstance()
         Scheduler.schedule(GUI_OPEN_DELAY_MS) {
-            mc.execute { mc.gui.setScreen(createScreen(mc.gui.screen())) }
+            mc.execute { mc.gui.setScreen(create(mc.gui.screen())) }
         }
     }
 }

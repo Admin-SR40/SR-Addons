@@ -2,7 +2,6 @@ package com.sraddons.config
 
 import com.sraddons.feature.carry.SlayerMinibosses
 import com.sraddons.util.GsonProvider
-import com.sraddons.util.saveJsonAtomic
 import net.fabricmc.loader.api.FabricLoader
 import org.apache.logging.log4j.LogManager
 import java.io.File
@@ -16,6 +15,8 @@ object SRConfig {
             FabricLoader.getInstance().configDir.toFile(),
             "sraddons.json",
         )
+
+    private val store = ConfigStore(CONFIG_FILE, LOGGER)
 
     @Volatile
     var settings = SRConfigData()
@@ -144,7 +145,7 @@ object SRConfig {
     data class ChatAlertConfigData(
         var enabled: Boolean = true,
         var playSound: Boolean = true,
-        var entries: MutableList<String> = mutableListOf(),
+        @Volatile var entries: List<ChatAlertRule> = emptyList(),
     )
 
     data class SRConfigData(
@@ -170,6 +171,7 @@ object SRConfig {
             try {
                 val rawJson = CONFIG_FILE.readText(StandardCharsets.UTF_8)
                 val root = GSON.fromJson(rawJson, com.google.gson.JsonObject::class.java)
+                val migrated = root != null && store.prepare(root)
                 if (root?.has("helper") == true) {
                     migrateFromHelper(root)
                     save()
@@ -178,6 +180,7 @@ object SRConfig {
                 val data = GSON.fromJson(root, SRConfigData::class.java)
                 if (data != null) {
                     settings = data
+                    if (migrated) save()
                 }
             } catch (e: Exception) {
                 LOGGER.error("Failed to load config, resetting to defaults", e)
@@ -212,6 +215,9 @@ object SRConfig {
             settings.partyCommands = root.read("partyCommands", settings.partyCommands)
             settings.starredMob = root.read("starredMob", settings.starredMob)
             settings.carry = root.read("carry", settings.carry)
+            settings.cooldown = root.read("cooldown", settings.cooldown)
+            settings.chatAlert = root.read("chatAlert", settings.chatAlert)
+            settings.alertSounds = root.read("alertSounds", settings.alertSounds)
 
             // Migrate entityFire.hiddenFire → general.hideEntityFire
             root["entityFire"]?.asJsonObject?.booleanOrNull("hiddenFire")?.let {
@@ -253,10 +259,19 @@ object SRConfig {
 
     fun save() {
         synchronized(this) {
-            settings.alertSounds.retainKeywords(settings.chatAlert.entries)
-            saveJsonAtomic(CONFIG_FILE, GSON, settings, LOGGER)
+            store.save(settings)
         }
     }
+
+    fun savePartyCommands(disabled: Set<String>): Boolean =
+        synchronized(this) {
+            val next = settings.partyCommands.copy(disabledCommands = disabled.toMutableSet())
+            if (!store.save(settings.copy(partyCommands = next))) return@synchronized false
+            settings.partyCommands.disabledCommands = next.disabledCommands
+            true
+        }
+
+    fun saveAlertRules(rules: List<ChatAlertRule>): Boolean = synchronized(this) { store.saveAlertRules(settings, rules) }
 
     /** Runs [block] while holding the config lock, so a mutation and a following [save] stay consistent. */
     inline fun update(block: (SRConfigData) -> Unit) {

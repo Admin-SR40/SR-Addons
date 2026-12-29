@@ -39,6 +39,7 @@
 
 ### Quick Swap
 - Open your inventory and click **Swap: OFF** in the bottom-right corner of the screen to enable Quick Swap. It starts disabled. Click **Edit** to manage profiles and group items. Click the profile name to cycle through saved profiles.
+- In **Edit**, click **Find group** or the group number. Search by group name, number (such as `#2`), item name or SkyBlock ID. Selecting a result opens the matching page. Use **Rename** to name the current group or clear its name.
 - The default group contains Gyrokinetic Wand, Ragnarock and Ice Spray Wand. Keep Gyro on your hotbar, hover over Ragnarock or Ice Spray in your inventory and press **Space** once. Hover over the displaced Gyro and press **Space** again to swap back.
 - Hover over a hotbar item to see every eligible inventory item in its group. Move the pointer to the one you want before pressing **Space**. Hovering over the hotbar only previews the choices.
 - Keep one item per group on the hotbar. If there are several, the tooltip explains the conflict and Quick Swap leaves everything in place. With **Cooldown Tracker** enabled, orange outlines mark items still cooling down. They can still be swapped.
@@ -51,7 +52,7 @@
 
 ### PartyCommands
 - Type commands directly in chat. Commands and Tab completion accept mixed case (`!F7`, `!PiNg`), preserving player names and message text.
-- 40+ individually toggleable commands
+- Open **PartyCommands → Party command switches → Manage** to search 45 switches by command, alias or description. Filter by group or enabled status. Batch actions cover every page of the filtered results. Click **Save** to apply the changes.
 - Ping, TPS, FPS, time, location, coords, holding, status info
 - Full party management (warp, allinvite, transfer, promote, demote, kick, kickoffline, kickall, disband, invite, leave)
 - Dungeon & Kuudra queue (`!f1`–`!f7`, `!m1`–`!m7`, `!t1`–`!t5`) with optional countdown
@@ -95,14 +96,25 @@ Enable **Show revive cooldowns by the hotbar** to keep Bonzo, Spirit and Phoenix
 
 Phoenix's Rekindle starts a 60-second timer on a confirmed revive. The SkyBlock Menu Pets shortcut and the Stats & Equipment pet slot keep showing it after you switch pets. In the Pets list, only Phoenix entries show this timer. Local estimates use ability signals, item lore and recognized Mage bonuses. Changing worlds clears the timers.
 
+### Text replacements
+Open **General → Text → Text replacements** or run `/sra replaceTexts edit`. Enter the original and replacement text, then choose a plain color or one of five gradients. Preview the result before applying. A blank replacement hides the matched text. Original text is case-sensitive and longer matches take priority. The list saves separately from the main switch.
+
+### Chat alert rules
+Open **Alerts → Chat Keywords Alert → Manage rules** or run `/sra alert`. Search by keyword or subtitle, then edit, duplicate, toggle or reorder individual rules.
+
+- Choose **Contains**, **Starts with**, **Ends with** or **Exact**. Matching ignores case. Use `&` color codes in the subtitle and **Test alert** to preview it.
+- Move more specific rules above broader ones. Each message triggers the first enabled rule that matches and is off cooldown. Rules with the same keyword have independent cooldowns and sounds.
+- **Apply** updates the draft. **Save** on the list activates the rules. Save any changes to the master alert and sound switches separately in YACL.
+- Export copies only the rule list and its custom sounds to the clipboard. Import appends rules to the draft after confirmation.
+
 ### Alert sounds
-Under **Alert Sounds**, enable customization for Ragnarock casts and cancellations, Ping, TPS and individual chat keywords. Choose a loaded sound and preview volume, pitch, repetitions and spacing. Save and reopen the screen after adding keywords. Matching keywords share a sound regardless of capitalization. Volume zero mutes an individual rule. Disabling customization restores the original chime and subtitle behavior. The regular per-alert sound switches continue to work.
+Use **Alert Sounds** to configure Ragnarock casts and cancellations, Ping and TPS. Choose chat sounds in each rule’s editor. Enable **Custom alert sounds** for both built-in alerts and chat rules. Turning it off restores the default chime and subtitles while keeping your choices. Each alert’s own sound switch still applies.
 
 ### Alerts & Notifications
 - **Ragnarock Notifier** — show Strength gained on a successful cast, with optional cast and cancellation subtitles. Supports the new wolf howls, the legacy sound and the action bar countdown.
 - **Ping Alert** — subtitle warning when ping stays above threshold, even with the F3 network chart closed
 - **TPS Alert** — subtitle warning when TPS drops below threshold
-- **Chat Keywords Alert** — subtitle notification when configurable keywords appear in chat, with per-keyword cooldown and prefix/suffix ignore flags
+- **Chat Keywords Alert** — show a subtitle or play a sound when a chat message matches a rule
 
 All modules support **i18n** (English / 简体中文).
 
@@ -128,12 +140,14 @@ All modules support **i18n** (English / 简体中文).
 | `/sra version` | Show version info |
 | `/sra update` | Check for updates |
 | `/sra calc <expr>` | Evaluate a math expression (alias: `/calc`) |
+| `/sra replaceTexts edit` | Open the text replacement editor |
 | `/sra replaceTexts add "<word>" "<replacement>"` | Add a text replacement |
 | `/sra replaceTexts remove "<word>"` | Remove a text replacement |
 | `/sra replaceTexts list` | List custom replacements |
-| `/sra alert add "<keyword>" "<subtitle>" [cooldown]` | Add a chat keyword alert |
-| `/sra alert remove "<keyword>"` | Remove a chat keyword alert |
-| `/sra alert list` | List all chat keyword alerts |
+| `/sra alert` | Open the chat alert rule editor |
+| `/sra alert add "<keyword>" "<subtitle>" [cooldown]` | Append a Contains rule with a cooldown in seconds (default 5) |
+| `/sra alert remove "<keyword>"` | Remove every rule with that keyword, ignoring case |
+| `/sra alert list` | List chat alert rules in priority order |
 | `/sra alert clear` | Remove all chat keyword alerts |
 
 </details>
@@ -272,18 +286,20 @@ Add a countdown: `!f7 30` — enters in 30 seconds.
 <details>
 <summary>Configurations</summary>
 
-All settings managed through the YACL config GUI (`/sra gui` or via ModMenu) with 6 tabs:
+Open YACL with `/sra gui` or ModMenu. Settings are grouped into six tabs.
 
 | Tab | Settings |
 |-----|----------|
 | **General** | Keybind profiles, Cooldown Tracker, Display (own nametag, separator, update check), Visual Tweaks (armor, hunger, entity fire, fullbright, better FOV), Text (replace texts, dev name highlight), Quick Tools (`/calc` command, pin tooltip) |
-| **PartyCommands** | Prefix, 40+ individual command toggles, response routing, send interval, auto !mod reply, note, countdown sound |
+| **PartyCommands** | Prefix, 45 searchable command switches, response routing, send interval, auto !mod reply, note, countdown sound |
 | **StarredMob** | Enabled, highlight color (RGBA), render mode, line width, max distance |
 | **Carry** | Master toggle, highlight profiles (client/boss/miniboss colors), boss notification, render settings |
-| **Alert Sounds** | Custom sounds, preview, volume, pitch, repeat count, interval and keyword subtitles |
-| **Alerts** | Ragnarock Notifier, Ping Alert, TPS Alert, Chat Keywords Alert |
+| **Alert Sounds** | Global custom sound switch, built-in alert sounds, preview, volume, pitch, repeat count and interval |
+| **Alerts** | Ragnarock Notifier, Ping Alert, TPS Alert, Chat Keywords Alert and its rule editor |
 
 Config file: `.minecraft/config/sraddons.json`
+
+SR-Addons automatically converts legacy pipe-separated chat alerts and their keyword sounds into individual rules. Before writing the new format, it saves a backup named `sraddons.json.before-alert-rules-<UUID>.bak` in the same folder. You can recover malformed entries from this backup.
 
 Old configs from EntityFire, PartyCommands, and StarredMobHighlighter are auto-migrated on first launch.
 

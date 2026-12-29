@@ -8,7 +8,7 @@ object GradientText {
         end: Int,
         text: String,
     ): Component {
-        val length = maxOf(text.length, 1)
+        val length = text.codePointCount(0, text.length)
         var result = Component.literal("")
 
         val sr = (start shr 16) and 0xFF
@@ -18,14 +18,17 @@ object GradientText {
         val eg = (end shr 8) and 0xFF
         val eb = end and 0xFF
 
-        for (i in text.indices) {
+        var offset = 0
+        for (i in 0 until length) {
             val percent = i.toDouble() / maxOf(length - 1, 1)
             val r = (sr * (1 - percent) + er * percent).toInt().coerceIn(0, 255)
             val g = (sg * (1 - percent) + eg * percent).toInt().coerceIn(0, 255)
             val b = (sb * (1 - percent) + eb * percent).toInt().coerceIn(0, 255)
 
             val color = (r shl 16) or (g shl 8) or b
-            result = result.append(Component.literal(text[i].toString()).withColor(color))
+            val point = text.codePointAt(offset)
+            result = result.append(Component.literal(Character.toString(point)).withColor(color))
+            offset += Character.charCount(point)
         }
 
         return result

@@ -1,54 +1,45 @@
 package com.sraddons.feature.helper
 
+import com.sraddons.config.ChatAlertRule
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.partycommands.utils.COLOR_CODE_REGEX
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents
-import java.util.concurrent.ConcurrentHashMap
 
 object ChatKeywordAlert {
-    private val cooldowns = ConcurrentHashMap<String, Long>()
+    private val matcher = ChatAlertMatcher()
 
     fun init() {
         ClientReceiveMessageEvents.GAME.register { message, _ ->
-            val settings = SRConfig.settings
-            if (!settings.chatAlert.enabled) return@register
+            val config = SRConfig.settings.chatAlert
+            val rules = config.entries
+            if (!config.enabled || rules.isEmpty()) return@register
             val text = message.string.replace(COLOR_CODE_REGEX, "").trim()
-
-            for (entry in settings.chatAlert.entries) {
-                val parts = entry.split(" | ", limit = 5)
-                val keyword = parts.getOrElse(0) { "" }.trim()
-                val subtitle = parts.getOrElse(1) { "" }.trim()
-                val cooldownSec =
-                    parts
-                        .getOrElse(2) { "5" }
-                        .trim()
-                        .toIntOrNull()
-                        ?.coerceAtLeast(0) ?: 5
-                val ignorePrefix = parts.getOrElse(3) { "yes" }.trim().equals("yes", ignoreCase = true)
-                val ignoreSuffix = parts.getOrElse(4) { "yes" }.trim().equals("yes", ignoreCase = true)
-
-                if (keyword.isEmpty() || subtitle.isEmpty()) continue
-
-                val matched =
-                    when {
-                        !ignorePrefix && !ignoreSuffix -> text.equals(keyword, ignoreCase = true)
-                        !ignorePrefix -> text.startsWith(keyword, ignoreCase = true)
-                        !ignoreSuffix -> text.endsWith(keyword, ignoreCase = true)
-                        else -> text.contains(keyword, ignoreCase = true)
-                    }
-
-                if (!matched) continue
-
-                if (cooldownSec > 0) {
-                    val now = System.currentTimeMillis()
-                    val last = cooldowns[keyword] ?: 0L
-                    if (now - last < cooldownSec * 1000L) continue
-                    cooldowns[keyword] = now
-                }
-
-                AlertSounds.notify(subtitle, settings.chatAlert.playSound, settings.alertSounds.keyword(keyword))
-                break
-            }
+            val rule = matcher.match(rules, text, System.currentTimeMillis()) ?: return@register
+            AlertSounds.notify(rule.subtitle, config.playSound, rule.sound)
         }
+    }
+}
+
+/** One timer per list position, including duplicate rules. Edits publish a new list. */
+internal class ChatAlertMatcher {
+    private var current: List<ChatAlertRule> = emptyList()
+    private var readyAt = LongArray(0)
+
+    @Synchronized
+    fun match(
+        rules: List<ChatAlertRule>,
+        text: String,
+        nowMs: Long,
+    ): ChatAlertRule? {
+        if (rules !== current) {
+            current = rules
+            readyAt = LongArray(rules.size)
+        }
+        for ((index, rule) in rules.withIndex()) {
+            if (!rule.enabled || nowMs < readyAt[index] || !rule.matches(text)) continue
+            readyAt[index] = nowMs + rule.cooldown * 1_000L
+            return rule
+        }
+        return null
     }
 }
