@@ -9,7 +9,7 @@
   <a href="https://gradle.org"><img src="https://img.shields.io/badge/Gradle-9.9.4-02303A" alt="Gradle"></a>
   <a href="https://fabricmc.net"><img src="https://img.shields.io/badge/Loom-1.20.2-ECD2A0" alt="Fabric Loom"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License"></a>
-  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.0-orange" alt="Version"></a>
+  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.1-orange" alt="Version"></a>
 </p>
 
 ---
@@ -22,7 +22,7 @@
 4. Install [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) >= 1.14.4
 5. Install [YACL](https://modrinth.com/mod/yacl) >= 3.9.12
 6. (Optional) Install [ModMenu](https://modrinth.com/mod/modmenu) 20.0.5 to open config directly from the Mods screen
-7. Download `SR-Addons-1.8.0.jar` and place it in `.minecraft/mods/`
+7. Download `SR-Addons-1.8.1.jar` and place it in `.minecraft/mods/`
 
 ---
 
@@ -36,6 +36,13 @@
 - For example, bind Toggle Perspective to R and rename the current profile to Dungeon. Use **Save as** to create Mining, then bind Toggle Perspective to F5 there. Switch back to Dungeon to use R again.
 - Changes in vanilla controls are saved when switching or leaving the screen. The first snapshot is kept in `config/sraddons-keybinds.json`. **Restore original** applies it to the current profile. Vanilla **Reset Keys** restores the current profile to Minecraft defaults. Both preserve shared keys.
 - **Shared keys** lets you search for actions and keep selected bindings across profiles. The three profile shortcuts are always shared and initially unbound. Profiles cover standard Minecraft key mappings, including keyboard and mouse buttons registered by mods. Mod-specific shortcut systems may manage their own settings.
+
+### SkyBlocker recipe book
+- With SkyBlocker's recipe book enabled, click **←** in the lower left to go back one recipe at a time, including the page you were on. The last step returns to your original search page. Starting a new search clears the history.
+- Right-click a sack item in the search results to choose an amount, starting at 1. In a recipe, right-click an ingredient to start with the total needed across all matching slots. Right-clicking the output still opens SkyBlocker's recipe lookup.
+- Type a quantity or use **±1**, **±10**, **±100** or **±1000**. **Take** or **Enter** sends a single `/gfs` command. **Esc** or a click outside cancels. SkyBlocker supplies the list of sack items. SkyOcean is optional.
+- Hover an item to see its controls below the original tooltip. The market shortcut follows SkyBlocker's item price lookup binding, including changes from Keybind Profiles.
+- The back button, sack withdrawals and control hints default to on. Toggle them independently under **General → SkyBlocker Recipe Book**. The group shows whether the integration is available. Missing dependencies leave your preferences intact.
 
 ### Quick Swap
 - Open your inventory and click **Swap: OFF** in the bottom-right corner of the screen to enable Quick Swap. It starts disabled. Click **Edit** to manage profiles and group items. Click the profile name to cycle through saved profiles.
@@ -291,7 +298,7 @@ Open YACL with `/sra gui` or ModMenu. Settings are grouped into six tabs.
 
 | Tab | Settings |
 |-----|----------|
-| **General** | Keybind profiles, Cooldown Tracker, Display (own nametag, separator, update check), Visual Tweaks (armor, hunger, entity fire, fullbright, better FOV), Text (replace texts, dev name highlight), Quick Tools (`/calc` command, pin tooltip) |
+| **General** | Keybind profiles, Cooldown Tracker, Display (own nametag, separator, update check), Visual Tweaks (armor, hunger, entity fire, fullbright, better FOV), Text (replace texts, dev name highlight), SkyBlocker Recipe Book, Quick Tools (`/calc` command, pin tooltip) |
 | **PartyCommands** | Prefix, 45 searchable command switches, response routing, send interval, auto !mod reply, note, countdown sound |
 | **StarredMob** | Enabled, highlight color (RGBA), render mode, line width, max distance |
 | **Carry** | Master toggle, highlight profiles (client/boss/miniboss colors), boss notification, render settings |
@@ -318,7 +325,7 @@ The build also runs ktlint and the unit tests, and the Kotlin compiler is config
 `allWarningsAsErrors`, so a warning fails the build. Use `./gradlew ktlintFormat` to fix style issues.
 
 **Requirements:** JDK 25  
-**Output:** `build/libs/SR-Addons-1.8.0.jar`
+**Output:** `build/libs/SR-Addons-1.8.1.jar`
 
 ---
 

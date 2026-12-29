@@ -1,0 +1,13 @@
+{
+  "required": false,
+  "plugin": "com.sraddons.compatibility.skyblocker.SkyblockerMixinPlugin",
+  "package": "com.sraddons.mixin.skyblocker",
+  "compatibilityLevel": "JAVA_25",
+  "client": [
+    "RecipeButtonAccessor",
+    "RecipeResultsMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -25,6 +25,10 @@
   },
   "mixins": [
     {
+      "config": "sraddons.skyblocker.mixins.json",
+      "environment": "client"
+    },
+    {
       "config": "sraddons.mixins.json",
       "environment": "client"
     }

@@ -1,5 +1,6 @@
 package com.sraddons.gui
 
+import com.sraddons.compatibility.skyblocker.SkyblockerSupport
 import com.sraddons.config.SRConfig
 import com.sraddons.config.toColor
 import com.sraddons.feature.helper.TextReplacer
@@ -153,6 +154,9 @@ object SRConfigGui {
             ).group(createDisplayGroup())
             .group(createVisualTweaksGroup())
             .group(createTextGroup())
+            // COMPAT HEAD (SkyBlocker)
+            .group(createRecipeBookGroup())
+            // COMPAT END (SkyBlocker)
             .group(createQuickToolsGroup())
             .group(createCooldownGroup())
             .build()
@@ -216,6 +220,36 @@ object SRConfigGui {
             .option(boolOpt("general.cooldown.revives", false, { c.showReviveTimers }, { c.showReviveTimers = it }))
             .build()
     }
+
+    // COMPAT HEAD (SkyBlocker)
+    private fun createRecipeBookGroup(): OptionGroup {
+        val g = SRConfig.settings.general
+        val status = SkyblockerSupport.status()
+        val color =
+            when (status) {
+                SkyblockerSupport.Status.READY -> 0x55FF55
+                SkyblockerSupport.Status.NO_SACK_DATA -> 0xFFAA00
+                else -> 0xFF7777
+            }
+        val state = Component.translatable(guiKey("general.recipe_book.${status.name.lowercase()}")).withColor(color)
+        val title = Component.translatable(guiKey("general.recipe_book")).append("  ").append(state)
+        val back = boolOpt("general.recipe_back", true, { g.recipeBack }, { g.recipeBack = it })
+        val sacks = boolOpt("general.recipe_sacks", true, { g.recipeSacks }, { g.recipeSacks = it })
+        val hints = boolOpt("general.recipe_hints", true, { g.recipeHints }, { g.recipeHints = it })
+        back.setAvailable(status.book)
+        sacks.setAvailable(status.sacks)
+        hints.setAvailable(status.book)
+        return OptionGroup
+            .createBuilder()
+            .name(title)
+            .description(OptionDescription.of(Component.translatable(guiKey("general.recipe_book.desc"))))
+            .collapsed(!status.book)
+            .option(back)
+            .option(sacks)
+            .option(hints)
+            .build()
+    }
+    // COMPAT END (SkyBlocker)
 
     private fun createQuickToolsGroup(): OptionGroup {
         val g = SRConfig.settings.general

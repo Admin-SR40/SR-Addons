@@ -37,6 +37,11 @@ object SRConfig {
         var highlightDevName: Boolean = true,
         // Quick Tools
         var enableStandaloneCalc: Boolean = false,
+        // COMPAT HEAD (SkyBlocker)
+        var recipeBack: Boolean = true,
+        var recipeSacks: Boolean = true,
+        var recipeHints: Boolean = true,
+        // COMPAT END (SkyBlocker)
         var pinTooltip: Boolean = true,
         var pinTooltipScale: Float = 1.0f,
     )
