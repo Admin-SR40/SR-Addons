@@ -19,6 +19,7 @@
     "PingChartAlwaysActiveMixin",
     "PingPacketMixin",
     "QuickSwapMixin",
+    "SwapTooltipMixin",
     "CooldownClickMixin",
     "CooldownItemMixin"
   ],

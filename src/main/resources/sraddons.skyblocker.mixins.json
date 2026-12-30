@@ -5,7 +5,12 @@
   "compatibilityLevel": "JAVA_25",
   "client": [
     "RecipeButtonAccessor",
-    "RecipeResultsMixin"
+    "RecipeEquipmentAccessor",
+    "RecipeBookInputAccessor",
+    "RecipeResultsMixin",
+    "SackDialogScreenMixin",
+    "RecipeSearchScreenMixin",
+    "RecipeSearchBookMixin"
   ],
   "injectors": {
     "defaultRequire": 1

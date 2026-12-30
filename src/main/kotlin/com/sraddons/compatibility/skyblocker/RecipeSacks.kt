@@ -1,6 +1,7 @@
 package com.sraddons.compatibility.skyblocker
 
 import com.sraddons.config.SRConfig
+import com.sraddons.mixin.skyblocker.RecipeBookInputAccessor
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenKeyboardEvents
 import net.fabricmc.fabric.api.client.screen.v1.ScreenMouseEvents
@@ -11,6 +12,10 @@ import net.minecraft.world.item.ItemStack
 
 // COMPAT HEAD (SkyBlocker)
 
+internal interface SackDialogHost {
+    var sraddonsSacks: RecipeSacks?
+}
+
 /** One overlay per SkyBlocker book. Replacing the host screen would close a server crafting menu. */
 internal class RecipeSacks {
     private var dialog: SackDialog? = null
@@ -19,21 +24,27 @@ internal class RecipeSacks {
     fun isOpen(): Boolean = dialog != null
 
     fun dismiss() {
+        dialog?.releaseFocus()
         dialog = null
     }
 
     fun open(
         stack: ItemStack,
         request: SackRequest,
+        batch: RecipeBatch?,
     ): Boolean {
         val client = Minecraft.getInstance()
         val screen = client.gui.screen() as? AbstractContainerScreen<*> ?: return false
         if (client.player?.containerMenu !== screen.menu || !screen.menu.carried.isEmpty) return false
 
+        if (screen is SackDialogHost) screen.sraddonsSacks = this
+        // SkyBlocker consumes result clicks before its own search field can lose focus.
+        val book = screen.children().firstOrNull { it is RecipeSearchBook }
+        (book as? RecipeBookInputAccessor)?.sraddonsSearchBox()?.isFocused = false
         bind(screen)
         dialog =
-            SackDialog(screen.width, screen.height, stack, request) { command ->
-                dialog = null
+            SackDialog(screen.width, screen.height, stack, request, batch) { command ->
+                dismiss()
                 if (command != null && SRConfig.settings.general.recipeSacks && client.gui.screen() === screen &&
                     client.player?.containerMenu === screen.menu && screen.menu.carried.isEmpty
                 ) {
@@ -71,13 +82,14 @@ internal class RecipeSacks {
             current.key(event)
             false
         }
+        ScreenKeyboardEvents.beforeKeyRelease(screen).register { _, event -> dialog?.release(event) }
         ScreenKeyboardEvents.allowCharType(screen).register { _, event ->
             val current = dialog ?: return@register true
             current.type(event)
             false
         }
         ScreenEvents.afterExtract(screen).register { _, graphics, x, y, delta -> dialog?.render(graphics, x, y, delta) }
-        ScreenEvents.remove(screen).register { dialog = null }
+        ScreenEvents.remove(screen).register { dismiss() }
     }
 }
 // COMPAT END (SkyBlocker)

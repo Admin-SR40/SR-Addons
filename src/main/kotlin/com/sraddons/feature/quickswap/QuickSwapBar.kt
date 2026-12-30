@@ -11,6 +11,7 @@ import net.minecraft.client.gui.components.Button
 import net.minecraft.client.gui.components.ImageButton
 import net.minecraft.client.gui.components.Tooltip
 import net.minecraft.client.gui.components.toasts.SystemToast
+import net.minecraft.client.gui.navigation.ScreenRectangle
 import net.minecraft.client.gui.screens.inventory.InventoryScreen
 import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent
 import net.minecraft.client.input.KeyEvent
@@ -179,6 +180,9 @@ internal class QuickSwapBar(
         val rgb = if (CooldownTracker.isOnCooldown(slot.item)) 0xFFAA33 else 0x55FFCC
         graphics.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, 0x40000000 or rgb)
         graphics.outline(slot.x - 1, slot.y - 1, 18, 18, 0xFF000000.toInt() or rgb)
+        // The inventory moves when the recipe book opens. Use the same transform as the outline.
+        val bounds = ScreenRectangle(slot.x - 1, slot.y - 1, 18, 18)
+        (graphics as SwapTooltipHost).sraddonsAvoidSlot(bounds.transformAxisAligned(graphics.pose()))
     }
 
     fun target(

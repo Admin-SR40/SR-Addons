@@ -105,7 +105,8 @@ class RecipeBookTest {
         assertEquals("gfs SULPHUR 32", request.command("0032"))
         assertEquals("gfs SULPHUR 1001", request.command("1001"))
         assertEquals("gfs SULPHUR 2147483647", request.command(Int.MAX_VALUE.toString()))
-        for (text in listOf("", "0", "-1", "+1", " 1", "1 ", "1.5", "1k", "1\n2", "2147483648")) {
+        assertEquals("gfs SULPHUR 1000", request.command("1k"))
+        for (text in listOf("", "0", "-1", "+1", " 1", "1 ", "1.5", "1\n2", "2147483648")) {
             assertNull(request.command(text), text)
         }
     }

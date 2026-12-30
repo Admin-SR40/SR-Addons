@@ -16,11 +16,18 @@ import net.minecraft.world.item.component.CustomData
 // COMPAT HEAD (SkyBlocker)
 internal class RecipeItems {
     private val sacks = RecipeSacks()
+    private var batch: RecipeBatch? = null
     private var lastData: CustomData? = null
     private var lastId = ""
+    private var bookmarkStack: ItemStack? = null
+    private var bookmarkId: String? = null
     private val priceLookup by lazy { SkyblockerSupport.priceLookupEnabled() }
 
     fun dismiss() = sacks.dismiss()
+
+    fun resetBatch() {
+        batch = null
+    }
 
     fun hoveredStack(
         buttons: List<AbstractWidget>,
@@ -39,7 +46,9 @@ internal class RecipeItems {
         val stack = hoveredStack(inputs ?: results, click.x, click.y) ?: return false
         val ingredients = inputs?.mapNotNull { button -> button.stack()?.let { it.itemId() to it.count } }
         val request = SackRequest.create(stack.itemId(), SkyblockerSupport.sackIds(), ingredients) ?: return false
-        return sacks.open(stack, request)
+        val output = if (slots != null && SRConfig.settings.general.recipePlanning) results.getOrNull(14)?.stack() else null
+        val plan = output?.let { batch ?: RecipeBatch(it.count).also { next -> batch = next } }
+        return sacks.open(stack, request, plan)
     }
 
     fun tooltip(
@@ -72,6 +81,16 @@ internal class RecipeItems {
         val key = KeyMapping.get("key.skyblocker.itemPriceLookup")
         if (key != null && !key.isUnbound && priceLookup) {
             lines.add(hint("price", key.translatedKeyMessage, 0x55FFFF))
+        }
+        if (settings.recipeFavorites) {
+            if (bookmarkStack !== stack) {
+                bookmarkStack = stack
+                bookmarkId = SkyblockerSupport.neuId(stack)
+            }
+            bookmarkId?.let {
+                val action = if (it in settings.favoriteItems) "unbookmark" else "bookmark"
+                lines.add(hint(action, Component.translatable("sraddons.recipe.middle"), 0xFFAA00))
+            }
         }
         graphics.setTooltipForNextFrame(client.font, lines, stack.tooltipImage, x, y, stack.get(DataComponents.TOOLTIP_STYLE), true)
         return true

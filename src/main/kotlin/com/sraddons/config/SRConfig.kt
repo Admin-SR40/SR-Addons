@@ -39,6 +39,11 @@ object SRConfig {
         var enableStandaloneCalc: Boolean = false,
         // COMPAT HEAD (SkyBlocker)
         var recipeBack: Boolean = true,
+        var recipeQuickSearch: Boolean = true,
+        var recipeFavorites: Boolean = true,
+        var favoriteItems: List<String> = emptyList(),
+        var recipeResume: Boolean = true,
+        var recipePlanning: Boolean = true,
         var recipeSacks: Boolean = true,
         var recipeHints: Boolean = true,
         // COMPAT END (SkyBlocker)

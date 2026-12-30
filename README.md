@@ -9,7 +9,7 @@
   <a href="https://gradle.org"><img src="https://img.shields.io/badge/Gradle-9.9.4-02303A" alt="Gradle"></a>
   <a href="https://fabricmc.net"><img src="https://img.shields.io/badge/Loom-1.20.2-ECD2A0" alt="Fabric Loom"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-blue" alt="License"></a>
-  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.1-orange" alt="Version"></a>
+  <a href="https://github.com/Admin-SR40/SR-Addons/releases/latest"><img src="https://img.shields.io/badge/Version-1.8.2-orange" alt="Version"></a>
 </p>
 
 ---
@@ -22,7 +22,7 @@
 4. Install [Fabric Language Kotlin](https://modrinth.com/mod/fabric-language-kotlin) >= 1.14.4
 5. Install [YACL](https://modrinth.com/mod/yacl) >= 3.9.12
 6. (Optional) Install [ModMenu](https://modrinth.com/mod/modmenu) 20.0.5 to open config directly from the Mods screen
-7. Download `SR-Addons-1.8.1.jar` and place it in `.minecraft/mods/`
+7. Download `SR-Addons-1.8.2.jar` and place it in `.minecraft/mods/`
 
 ---
 
@@ -38,11 +38,12 @@
 - **Shared keys** lets you search for actions and keep selected bindings across profiles. The three profile shortcuts are always shared and initially unbound. Profiles cover standard Minecraft key mappings, including keyboard and mouse buttons registered by mods. Mod-specific shortcut systems may manage their own settings.
 
 ### SkyBlocker recipe book
-- With SkyBlocker's recipe book enabled, click **←** in the lower left to go back one recipe at a time, including the page you were on. The last step returns to your original search page. Starting a new search clears the history.
-- Right-click a sack item in the search results to choose an amount, starting at 1. In a recipe, right-click an ingredient to start with the total needed across all matching slots. Right-clicking the output still opens SkyBlocker's recipe lookup.
-- Type a quantity or use **±1**, **±10**, **±100** or **±1000**. **Take** or **Enter** sends a single `/gfs` command. **Esc** or a click outside cancels. SkyBlocker supplies the list of sack items. SkyOcean is optional.
-- Hover an item to see its controls below the original tooltip. The market shortcut follows SkyBlocker's item price lookup binding, including changes from Keybind Profiles.
-- The back button, sack withdrawals and control hints default to on. Toggle them independently under **General → SkyBlocker Recipe Book**. The group shows whether the integration is available. Missing dependencies leave your preferences intact.
+- Hover an item in your inventory and press **U** to open its recipes and uses. Items with no recipe appear as a single result. Rebind Quick Search in **Options → Controls → Key Binds**. It stays inactive while typing or choosing a sack amount.
+- Click **←** or press **Mouse 4** over the book to go back one page at a time. Reopening the book in the same world restores the last page and back history if the search, filter and repository still match.
+- Middle-click a result or ingredient to add or remove it from your favorites. Click the star on a recipe to save its output. On a search page the star opens your favorites. Click it again to return.
+- Right-click a sack item in the search results to choose an amount, starting at 1. Right-click an ingredient to see how much you need for the selected number of crafts. Matching slots are added together before subtracting inventory and hotbar items. The craft count carries over to other ingredients on that page. Choose **Missing**, **Full amount** or **64**, or edit the amount directly. Right-clicking the output still opens SkyBlocker's recipe lookup.
+- Both number fields accept expressions such as `64*8`, `1.5k` and `(32+8)*4`. The result must be a positive whole number. **Tab** moves between fields. **Enter** in the craft count field moves to the amount. **Take** or **Enter** in the amount field sends one `/gfs` command. **Esc** or a click outside cancels.
+- The item tooltip shows available actions and the current SkyBlocker market lookup binding. Configure these features independently under **General → SkyBlocker Recipe Book**. Missing dependencies leave your preferences intact. SkyOcean is optional.
 
 ### Quick Swap
 - Open your inventory and click **Swap: OFF** in the bottom-right corner of the screen to enable Quick Swap. It starts disabled. Click **Edit** to manage profiles and group items. Click the profile name to cycle through saved profiles.
@@ -325,7 +326,7 @@ The build also runs ktlint and the unit tests, and the Kotlin compiler is config
 `allWarningsAsErrors`, so a warning fails the build. Use `./gradlew ktlintFormat` to fix style issues.
 
 **Requirements:** JDK 25  
-**Output:** `build/libs/SR-Addons-1.8.1.jar`
+**Output:** `build/libs/SR-Addons-1.8.2.jar`
 
 ---
 

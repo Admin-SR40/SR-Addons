@@ -1,6 +1,7 @@
 package com.sraddons
 
 import com.sraddons.command.SRACommand
+import com.sraddons.compatibility.skyblocker.RecipeQuickSearch
 import com.sraddons.config.SRConfig
 import com.sraddons.feature.carry.CarryCommand
 import com.sraddons.feature.carry.CarryHighlightRenderer
@@ -62,6 +63,9 @@ class SRAddonsMod : ClientModInitializer {
         safeInit("chat listener") { ChatListener.init() }
         safeInit("party list updater") { AutoPartyListUpdater.init() }
         safeInit("key bindings") { CommandKeyBinding.init() }
+        // COMPAT HEAD (SkyBlocker)
+        safeInit("recipe quick search") { RecipeQuickSearch.init() }
+        // COMPAT END (SkyBlocker)
         safeInit("keybind profiles") { KeyProfileClient.init() }
         safeInit("ragnarock notifier") { RagnarockNotifier.init() }
         safeInit("alert notifier") { PingTpsAlertNotifier.init() }

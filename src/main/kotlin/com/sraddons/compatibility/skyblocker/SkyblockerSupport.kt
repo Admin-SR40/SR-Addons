@@ -2,13 +2,20 @@ package com.sraddons.compatibility.skyblocker
 
 import com.sraddons.mixin.skyblocker.RecipeButtonAccessor
 import net.fabricmc.loader.api.FabricLoader
+import net.minecraft.client.gui.screens.inventory.InventoryScreen
+import net.minecraft.world.item.ItemStack
 import org.apache.logging.log4j.LogManager
 
 // COMPAT HEAD (SkyBlocker)
 internal const val RECIPE_BOOK = "de.hysky.skyblocker.skyblock.itemlist.recipebook."
 
 /** Present on the transformed class only if our optional recipe hooks applied. */
-internal interface RecipeBookHook
+internal interface RecipeBookHook {
+    fun sraddonsOpen(
+        recipes: List<*>,
+        stack: ItemStack,
+    )
+}
 
 internal object SkyblockerSupport {
     enum class Status(
@@ -24,6 +31,66 @@ internal object SkyblockerSupport {
 
     private val logger = LogManager.getLogger("SR-Addons")
     private val installed get() = FabricLoader.getInstance().isModLoaded("skyblocker")
+
+    // These classes belong to an optional mod. Resolve methods once, never cache
+    // repository items across a reload, and keep NEU variants (pets, books, runes).
+    private class Repository {
+        private val type = Class.forName("de.hysky.skyblocker.skyblock.itemlist.ItemRepository", false, javaClass.classLoader)
+        val ready = type.getMethod("filesImported")
+        val recipes = type.getMethod("getRecipesAndUsages", ItemStack::class.java)
+        val item = type.getMethod("getItemStack", String::class.java)
+        val stack = item.returnType.getMethod("getStackOrThrow")
+        val name = Class.forName("de.hysky.skyblocker.injected.SkyblockerStack").getMethod("getNeuName")
+    }
+
+    private val repository by lazy { if (installed) lookup { Repository() } else null }
+    private var warned = false
+
+    fun canBrowse(): Boolean = repository != null
+
+    fun canSearch(): Boolean =
+        canBrowse() && RecipeSearchScreen::class.java.isAssignableFrom(InventoryScreen::class.java) &&
+            lookup {
+                val book = Class.forName(RECIPE_BOOK + "SkyblockRecipeBookComponent", false, javaClass.classLoader)
+                RecipeSearchBook::class.java.isAssignableFrom(book) && RecipeQuickSearch.available()
+            } == true
+
+    private inline fun <T> lookup(block: () -> T): T? =
+        try {
+            block()
+        } catch (e: ReflectiveOperationException) {
+            unavailable(e)
+        } catch (e: LinkageError) {
+            unavailable(e)
+        }
+
+    private fun unavailable(error: Throwable): Nothing? {
+        if (!warned) logger.warn("SkyBlocker item lookup unavailable", error)
+        warned = true
+        return null
+    }
+
+    fun neuId(stack: ItemStack): String? {
+        val api = repository ?: return null
+        if (stack.isEmpty || !api.name.declaringClass.isInstance(stack)) return null
+        return lookup { (api.name.invoke(stack) as? String)?.takeIf { it.isNotBlank() } }
+    }
+
+    fun item(id: String): ItemStack? {
+        val api = repository ?: return null
+        return lookup {
+            val entry = api.item.invoke(null, id) ?: return null
+            (api.stack.invoke(entry) as? ItemStack)?.takeUnless { it.isEmpty }
+        }
+    }
+
+    fun recipes(stack: ItemStack): List<*>? {
+        val api = repository ?: return null
+        if (neuId(stack) == null) return null
+        return lookup {
+            if (api.ready.invoke(null) == true) api.recipes.invoke(null, stack) as? List<*> else null
+        }
+    }
 
     private val hooks by lazy {
         val loader = javaClass.classLoader
